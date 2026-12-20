@@ -2,6 +2,10 @@
 node = "24"
 rust = "1.100"
 watchexec = "2.9.1" # reinicia o back ao salvar arquivos
+cocogitto = "7.0.0" # valida mensagens de commit (Conventional Commits)
+cargo-audit = "0.23.0" # vulnerabilidades nas dependências do back (base RustSec)
+"github:taiki-e/cargo-llvm-cov" = "0.9.4" # cobertura de testes do back
+actionlint = "1.7.12" # valida os workflows do GitHub Actions
 
 [env]
 COMPOSE_PROJECT_NAME = "buildsframe"
@@ -23,6 +27,10 @@ RUST_LOG = "info,buildsframe_api=debug"
 
 # Front: para onde o Vite repassa /api
 API_PROXY_TARGET = "http://localhost:8080"
+
+# Sobrescritas locais (opcional, fora do git): copie .env-example para .env e
+# altere só o necessário. Fica por último para ter prioridade sobre os valores acima.
+_.file = ".env"
 
 # ---------- Desenvolvimento ----------
 [tasks.dev]
@@ -61,10 +69,36 @@ run = "docker compose logs -f"
 description = "Abre o psql no banco de desenvolvimento"
 run = "docker compose exec postgres psql -U $POSTGRES_USER -d $POSTGRES_DB"
 
+# ---------- Git ----------
+[tasks."hooks:install"]
+description = "Instala o git hook que valida as mensagens de commit"
+run = "mise generate git-pre-commit --hook commit-msg --task commit-msg --write"
+
+[tasks.commit-msg]
+description = "Valida uma mensagem de commit (chamada pelo git hook)"
+hide = true
+# o git hook passa o arquivo da mensagem como argumento, anexado ao comando
+run = "cog verify --ignore-merge-commits --ignore-fixup-commits --file"
+
 # ---------- Qualidade ----------
+# Scripts em scripts/qa/. Com REPORT_FILE definido, também geram um relatório em
+# markdown (usado pelo CI para comentar no PR).
 [tasks.check]
-description = "fmt + clippy no back e build de produção do front"
-run = [
-  "cd api/back && cargo fmt --check && cargo clippy -- -D warnings",
-  "cd app/web && npm run build",
-]
+description = "Formatação, lint e build do back e do front"
+run = "node scripts/qa/check.mjs"
+
+[tasks.tests]
+description = "Roda os testes do back e do front e lista os que falharam"
+run = "node scripts/qa/tests.mjs"
+
+[tasks.audit]
+description = "Lista dependências vulneráveis do back e do front (falha a partir de AUDIT_LEVEL, padrão high)"
+run = "node scripts/qa/audit.mjs"
+
+[tasks."test:coverage"]
+description = "Cobertura de testes do back e do front"
+run = "node scripts/qa/coverage.mjs"
+
+[tasks."ci:lint"]
+description = "Valida os workflows do GitHub Actions"
+run = "actionlint"

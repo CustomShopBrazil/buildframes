@@ -14,6 +14,7 @@ Pré-requisitos: `mise` e `docker` (com o plugin `compose`).
 ```bash
 mise trust      # só na primeira vez: libera o mise.toml do projeto
 mise install    # instala Node, Rust e watchexec nas versões do projeto
+mise run hooks:install  # só na primeira vez (requer git init): valida mensagens de commit
 mise run dev    # sobe a infra e roda back e front
 ```
 
@@ -43,12 +44,33 @@ mise run dev    # sobe a infra e roda back e front
 | `mise run infra:reset` | Derruba a infra e **apaga** os dados do banco |
 | `mise run infra:logs` | Acompanha os logs da infra |
 | `mise run db:psql` | Abre o `psql` no banco de desenvolvimento |
+| `mise run hooks:install` | Instala o git hook que valida as mensagens de commit |
 | `mise run check` | `cargo fmt` + `clippy` no back e build de produção do front |
+| `mise run tests` | Testes do back e do front; lista os que falharam |
+| `mise run audit` | Dependências vulneráveis do back e do front (bloqueia a partir de high) |
+| `mise run test:coverage` | Cobertura de testes do back e do front |
+| `mise run ci:lint` | Valida os workflows do GitHub Actions |
 
-Em desenvolvimento, as variáveis de ambiente (`DATABASE_URL`, `SMTP_HOST`, `API_PORT`...)
-ficam na seção `[env]` do `mise.toml` e valem para todas as tarefas. A lista completa,
-para montar outros ambientes, está no [`.env-example`](.env-example) e em
-[docs/variaveis-de-ambiente.md](docs/variaveis-de-ambiente.md).
+## Variáveis de ambiente
+
+Os valores padrão de desenvolvimento (`DATABASE_URL`, `SMTP_HOST`, `API_PORT`...) ficam
+na seção `[env]` do `mise.toml` e valem para todas as tarefas. **Não precisa configurar
+nada para rodar o projeto.**
+
+Para mudar algum valor só na sua máquina, crie um **`.env` na raiz**. As variáveis dele
+**sobrescrevem** as do `mise.toml`:
+
+```bash
+cp .env-example .env   # mantenha só as linhas que quer mudar
+mise env               # confere os valores que o mise está usando
+```
+
+- O `.env` é opcional e fica fora do git: é o lugar para valores pessoais e segredos.
+- Nunca altere o `mise.toml` para uma configuração só sua: use o `.env`.
+- Variáveis ligadas mudam juntas (ex.: `POSTGRES_PORT` e a porta no `DATABASE_URL`).
+
+A lista completa, também usada para montar outros ambientes, está no
+[`.env-example`](.env-example) e em [docs/variaveis-de-ambiente.md](docs/variaveis-de-ambiente.md).
 
 ## Estrutura
 
@@ -61,10 +83,46 @@ buildsframe/
 ├── docs/           # documentação do projeto
 ├── refs/           # referências locais para a IA (fora do git)
 ├── scripts/        # scripts usados pelas tarefas do mise
-├── .env-example         # todas as variáveis do sistema (referência para infra)
+│   └── qa/         # testes, auditoria, cobertura e comentários no PR
+├── .github/        # pipelines do GitHub Actions
+├── .env-example         # todas as variáveis do sistema (copie para .env para sobrescrever)
+├── cog.toml             # escopos permitidos nos commits
+├── CONTRIBUTING.md      # padrão de commits e regras de contribuição
+├── LICENSE              # licença MIT
 ├── docker-compose.yml   # só infra: Postgres e Mailpit
 └── mise.toml
 ```
+
+## Qualidade e pipelines
+
+PRs para `master` e `stage` rodam três pipelines no GitHub Actions, e cada uma
+comenta o resultado no PR:
+
+| Pipeline | Equivalente local | O que faz |
+|---|---|---|
+| **CI** | `mise run check` + `mise run tests` | fmt, lint, build e testes do back e do front |
+| **Audit** | `mise run audit` | `npm audit` + `cargo audit`; falha com risco high ou critical |
+| **Coverage** | `mise run test:coverage` | cobertura de testes do back e do front |
+
+Detalhes em [docs/qualidade.md](docs/qualidade.md).
+
+## Commits
+
+O projeto usa [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/):
+
+```
+<tipo>(<escopo>): <descrição>
+
+feat(back): adiciona rota de builds
+fix(web): corrige tabela de warframes
+docs: documenta variáveis de SMTP
+```
+
+- **Tipos:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
+- **Escopos:** `web`, `back`, `infra`, `docs`, `deps` (definidos no [`cog.toml`](cog.toml))
+- **Validação:** um git hook (`mise run hooks:install`) rejeita commits fora do padrão.
+
+Regras completas e exemplos no [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Pasta `refs/`
 
@@ -77,3 +135,9 @@ prints, PDFs. O conteúdo **não vai para o git**, só a pasta existe no reposit
 
 - [Arquitetura](docs/arquitetura.md)
 - [Variáveis de ambiente](docs/variaveis-de-ambiente.md)
+- [Qualidade: testes, auditoria e cobertura](docs/qualidade.md)
+- [Como contribuir](CONTRIBUTING.md)
+
+## Licença
+
+Distribuído sob a licença [MIT](LICENSE).

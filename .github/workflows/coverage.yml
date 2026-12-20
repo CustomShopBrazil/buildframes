@@ -1,0 +1,54 @@
+# Cobertura de testes do back (cargo llvm-cov) e do front (vitest + v8).
+name: Coverage
+
+on:
+  pull_request:
+    branches: [master, stage]
+  push:
+    branches: [master, stage]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write # comentar no PR
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+  FORCE_COLOR: "1"
+
+jobs:
+  coverage:
+    name: Cobertura de testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: coverage
+
+      - name: Cobertura (cargo llvm-cov + vitest)
+        id: coverage
+        continue-on-error: true
+        run: mise run test:coverage
+        env:
+          REPORT_FILE: ${{ runner.temp }}/coverage.md
+
+      - name: Comentar no PR
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        run: scripts/qa/pr-comment.sh coverage "📊 Coverage — cobertura de testes" "$RUNNER_TEMP/coverage.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+      - name: Resultado
+        if: steps.coverage.outcome != 'success'
+        run: |
+          echo "::error::Os testes falharam durante a medição de cobertura"
+          exit 1

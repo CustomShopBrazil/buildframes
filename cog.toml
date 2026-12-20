@@ -1,0 +1,12 @@
+# Configuração do cocogitto (validação de Conventional Commits).
+# Regras completas: CONTRIBUTING.md
+
+# Escopos permitidos — um por projeto/área do repositório.
+# Ao criar um novo serviço em api/ ou app/, adicione o nome dele aqui.
+scopes = [
+  "web",   # app/web
+  "back",  # api/back
+  "infra", # docker-compose.yml, mise.toml, scripts/, .github/
+  "docs",  # docs/, README.md, CONTRIBUTING.md
+  "deps",  # atualização de dependências
+]

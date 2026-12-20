@@ -1,0 +1,36 @@
+name: Preparar ambiente
+description: Instala as ferramentas do mise.toml, restaura os caches e instala as dependências do front.
+
+inputs:
+  cache-key:
+    description: Prefixo da chave de cache do cargo (um por workflow, para não disputarem a mesma chave)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Instala exatamente as versões do mise.toml (Node, Rust, cargo-audit, cargo-llvm-cov...)
+    - uses: jdx/mise-action@v5
+
+    - name: Cache do cargo
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+          api/back/target
+        key: cargo-${{ inputs.cache-key }}-${{ runner.os }}-${{ hashFiles('api/back/Cargo.lock', 'mise.toml') }}
+        restore-keys: cargo-${{ inputs.cache-key }}-${{ runner.os }}-
+
+    - name: Cache do npm
+      uses: actions/cache@v6
+      with:
+        path: ~/.npm
+        key: npm-${{ runner.os }}-${{ hashFiles('app/web/package-lock.json') }}
+        restore-keys: npm-${{ runner.os }}-
+
+    - name: Dependências do front
+      shell: bash
+      working-directory: app/web
+      run: npm ci --no-audit --no-fund
