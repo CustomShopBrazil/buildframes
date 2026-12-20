@@ -1,12 +1,12 @@
 # Verificações (fmt, lint, build) e testes do back e do front.
 name: CI
 
+# Pipeline de PR: roda só em pull requests para master e stage.
+# Não roda no merge/push (as pipelines de deploy cuidarão disso).
 on:
   pull_request:
     branches: [master, stage]
-  push:
-    branches: [master, stage]
-  workflow_dispatch:
+  workflow_dispatch: # execução manual pela aba Actions
 
 permissions:
   contents: read

@@ -100,11 +100,14 @@ com o provider v8 (front). Mostra linhas, funções e branches por projeto:
 
 ## Pipelines (GitHub Actions)
 
-Ficam em `.github/workflows/` e rodam em:
+Ficam em `.github/workflows/` e são **pipelines de PR**. Rodam em:
 
-- **pull requests** para `master` e `stage`;
-- **push** em `master` e `stage` (ex.: depois do merge);
+- **pull requests** para `master` e `stage`: ao abrir o PR e a cada push na branch dele;
 - manualmente, pela aba *Actions* (`workflow_dispatch`).
+
+Elas **não rodam no merge** nem em push direto em `master`/`stage`. O código
+que chega nessas branches já passou por elas no PR. O que acontece depois do
+merge fica para as pipelines de deploy.
 
 | Workflow | Arquivo | O que roda |
 |---|---|---|
@@ -119,14 +122,14 @@ resultado e detalhes de cada falha em blocos expansíveis. A cada novo push o
 comentário é **editado**, não duplicado. O rodapé mostra o commit e o link da
 execução.
 
-Em pushes (sem PR), o mesmo relatório aparece no resumo da execução, na aba
-*Actions*.
+Em execuções sem PR (manual ou a auditoria semanal), o relatório aparece no
+resumo da execução, na aba *Actions*.
 
 ### Como funciona por dentro
 
 ```mermaid
 flowchart LR
-    pr[PR / push] --> setup["setup<br/>(mise-action + caches + npm ci)"]
+    pr[Pull request] --> setup["setup<br/>(mise-action + caches + npm ci)"]
     setup --> task["mise run &lt;tarefa&gt;<br/>REPORT_FILE=relatorio.md"]
     task --> md[relatorio.md]
     md --> comment["scripts/qa/pr-comment.sh<br/>cria/edita o comentário"]
