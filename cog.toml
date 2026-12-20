@@ -6,7 +6,7 @@
 scopes = [
   "web",   # app/web
   "back",  # api/back
-  "infra", # docker-compose.yml, mise.toml, scripts/
+  "infra", # docker-compose.yml, mise.toml, scripts/, .github/
   "docs",  # docs/, README.md, CONTRIBUTING.md
   "deps",  # atualização de dependências
 ]

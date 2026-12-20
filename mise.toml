@@ -3,6 +3,9 @@ node = "24"
 rust = "1.100"
 watchexec = "2.9.1" # reinicia o back ao salvar arquivos
 cocogitto = "7.0.0" # valida mensagens de commit (Conventional Commits)
+cargo-audit = "0.23.0" # vulnerabilidades nas dependências do back (base RustSec)
+"github:taiki-e/cargo-llvm-cov" = "0.9.4" # cobertura de testes do back
+actionlint = "1.7.12" # valida os workflows do GitHub Actions
 
 [env]
 COMPOSE_PROJECT_NAME = "buildsframe"
@@ -78,9 +81,24 @@ hide = true
 run = "cog verify --ignore-merge-commits --ignore-fixup-commits --file"
 
 # ---------- Qualidade ----------
+# Scripts em scripts/qa/. Com REPORT_FILE definido, também geram um relatório em
+# markdown (usado pelo CI para comentar no PR).
 [tasks.check]
-description = "fmt + clippy no back e build de produção do front"
-run = [
-  "cd api/back && cargo fmt --check && cargo clippy -- -D warnings",
-  "cd app/web && npm run build",
-]
+description = "Formatação, lint e build do back e do front"
+run = "node scripts/qa/check.mjs"
+
+[tasks.tests]
+description = "Roda os testes do back e do front e lista os que falharam"
+run = "node scripts/qa/tests.mjs"
+
+[tasks.audit]
+description = "Lista dependências vulneráveis do back e do front (falha a partir de AUDIT_LEVEL, padrão high)"
+run = "node scripts/qa/audit.mjs"
+
+[tasks."test:coverage"]
+description = "Cobertura de testes do back e do front"
+run = "node scripts/qa/coverage.mjs"
+
+[tasks."ci:lint"]
+description = "Valida os workflows do GitHub Actions"
+run = "actionlint"

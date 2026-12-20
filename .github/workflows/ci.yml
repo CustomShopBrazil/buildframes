@@ -1,0 +1,63 @@
+# Verificações (fmt, lint, build) e testes do back e do front.
+name: CI
+
+on:
+  pull_request:
+    branches: [master, stage]
+  push:
+    branches: [master, stage]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write # comentar no PR
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+  FORCE_COLOR: "1"
+
+jobs:
+  ci:
+    name: Verificações e testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: ci
+
+      # continue-on-error: as duas etapas sempre rodam e entram no comentário;
+      # o resultado final do job é decidido no último passo.
+      - name: Verificações (fmt, lint, build)
+        id: check
+        continue-on-error: true
+        run: mise run check
+        env:
+          REPORT_FILE: ${{ runner.temp }}/check.md
+
+      - name: Testes
+        id: tests
+        continue-on-error: true
+        run: mise run tests
+        env:
+          REPORT_FILE: ${{ runner.temp }}/tests.md
+
+      - name: Comentar no PR
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true # PRs de forks não têm permissão de comentar
+        run: scripts/qa/pr-comment.sh ci "🔍 CI — verificações e testes" "$RUNNER_TEMP/check.md" "$RUNNER_TEMP/tests.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+      - name: Resultado
+        if: steps.check.outcome != 'success' || steps.tests.outcome != 'success'
+        run: |
+          echo "::error::Verificações: ${{ steps.check.outcome }} · Testes: ${{ steps.tests.outcome }}"
+          exit 1

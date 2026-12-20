@@ -1,0 +1,59 @@
+# Auditoria de dependências: npm audit (front) e cargo audit (back).
+# Falha com vulnerabilidade high ou critical. Roda também toda segunda-feira,
+# porque novas vulnerabilidades surgem sem nenhuma mudança no código.
+name: Audit
+
+on:
+  pull_request:
+    branches: [master, stage]
+  push:
+    branches: [master, stage]
+  workflow_dispatch:
+  schedule:
+    - cron: "0 9 * * 1" # segunda-feira, 06:00 (BRT)
+
+permissions:
+  contents: read
+  pull-requests: write # comentar no PR
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+  FORCE_COLOR: "1"
+  AUDIT_LEVEL: high
+
+jobs:
+  audit:
+    name: Auditoria de dependências
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: audit
+
+      - name: Auditoria (npm audit + cargo audit)
+        id: audit
+        continue-on-error: true
+        run: mise run audit
+        env:
+          REPORT_FILE: ${{ runner.temp }}/audit.md
+
+      - name: Comentar no PR
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        run: scripts/qa/pr-comment.sh audit "🛡️ Audit — dependências" "$RUNNER_TEMP/audit.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+      - name: Resultado
+        if: steps.audit.outcome != 'success'
+        run: |
+          echo "::error::Dependências com vulnerabilidade $AUDIT_LEVEL ou maior"
+          exit 1
