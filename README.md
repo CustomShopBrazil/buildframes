@@ -1,0 +1,79 @@
+# BuildsFrame
+
+Sistema para montar, guardar e comparar builds de **Warframe**.
+
+- **Front-end:** React + TypeScript + Vite (`app/web`), roda localmente com `npm`
+- **Back-end:** Rust + Axum (`api/back`), roda localmente com `cargo`
+- **Infra de desenvolvimento:** Postgres e Mailpit em Docker
+- **Orquestração:** [mise](https://mise.jdx.dev) (ferramentas, variáveis de ambiente e tarefas)
+
+## Começando
+
+Pré-requisitos: `mise` e `docker` (com o plugin `compose`).
+
+```bash
+mise trust      # só na primeira vez: libera o mise.toml do projeto
+mise install    # instala Node, Rust e watchexec nas versões do projeto
+mise run dev    # sobe a infra e roda back e front
+```
+
+`mise run dev`:
+
+1. sobe Postgres e Mailpit no Docker **em segundo plano** e espera ficarem saudáveis;
+2. roda o back (`cargo run`, reiniciando ao salvar) e o front (`npm run dev`) no seu terminal, com a saída prefixada por `[back]` e `[web]`;
+3. no **Ctrl+C**, encerra back e front e derruba os containers.
+
+| Serviço | Endereço |
+|---|---|
+| Front | http://localhost:5173 |
+| API | http://localhost:8080/api/health |
+| Mailpit (e-mails capturados) | http://localhost:8025 |
+| Mailpit SMTP | `localhost:1025` |
+| Postgres | `postgres://buildsframe:buildsframe@localhost:5432/buildsframe` |
+
+## Tarefas do mise
+
+| Comando | O que faz |
+|---|---|
+| `mise run dev` | Infra + back + front; Ctrl+C encerra tudo |
+| `mise run back:dev` | Roda só o back (requer a infra de pé) |
+| `mise run web:dev` | Roda só o front |
+| `mise run infra:up` | Sobe Postgres e Mailpit em segundo plano |
+| `mise run infra:down` | Derruba a infra (os dados do banco ficam) |
+| `mise run infra:reset` | Derruba a infra e **apaga** os dados do banco |
+| `mise run infra:logs` | Acompanha os logs da infra |
+| `mise run db:psql` | Abre o `psql` no banco de desenvolvimento |
+| `mise run check` | `cargo fmt` + `clippy` no back e build de produção do front |
+
+Em desenvolvimento, as variáveis de ambiente (`DATABASE_URL`, `SMTP_HOST`, `API_PORT`...)
+ficam na seção `[env]` do `mise.toml` e valem para todas as tarefas. A lista completa,
+para montar outros ambientes, está no [`.env-example`](.env-example) e em
+[docs/variaveis-de-ambiente.md](docs/variaveis-de-ambiente.md).
+
+## Estrutura
+
+```
+buildsframe/
+├── api/            # serviços de back-end
+│   └── back/       # API principal (Rust/Axum)
+├── app/            # aplicações de front-end
+│   └── web/        # SPA em React
+├── docs/           # documentação do projeto
+├── refs/           # referências locais para a IA (fora do git)
+├── scripts/        # scripts usados pelas tarefas do mise
+├── .env-example         # todas as variáveis do sistema (referência para infra)
+├── docker-compose.yml   # só infra: Postgres e Mailpit
+└── mise.toml
+```
+
+## Pasta `refs/`
+
+Pasta local para colocar **referências que a IA (Claude Code, Cursor etc.) deve
+poder consultar**: documentação de bibliotecas, dados do jogo, exemplos de builds,
+prints, PDFs. O conteúdo **não vai para o git**, só a pasta existe no repositório
+(via `refs/.gitkeep`). Detalhes em [docs/arquitetura.md](docs/arquitetura.md#pasta-refs).
+
+## Documentação
+
+- [Arquitetura](docs/arquitetura.md)
+- [Variáveis de ambiente](docs/variaveis-de-ambiente.md)

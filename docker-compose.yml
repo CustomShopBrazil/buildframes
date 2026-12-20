@@ -1,0 +1,35 @@
+# Somente infraestrutura de desenvolvimento.
+# Front (npm) e back (cargo) rodam localmente — veja `mise run dev`.
+name: buildsframe
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-buildsframe}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-buildsframe}
+      POSTGRES_DB: ${POSTGRES_DB:-buildsframe}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  # Servidor SMTP falso: captura todos os e-mails enviados e mostra numa interface web
+  mailpit:
+    image: axllent/mailpit:v1.35
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # interface web
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres-data:

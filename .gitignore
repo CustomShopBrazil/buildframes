@@ -1,0 +1,6 @@
+# Variáveis de ambiente locais (o .env-example é versionado)
+.env
+
+# Referências locais para a IA (docs, exemplos, dumps). Só a pasta é versionada.
+refs/*
+!refs/.gitkeep

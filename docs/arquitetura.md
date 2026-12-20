@@ -1,0 +1,179 @@
+# Arquitetura
+
+## Visão geral
+
+O BuildsFrame é um monorepo com o front-end e os serviços de back-end separados
+por pasta na raiz.
+
+Em desenvolvimento, **o código da aplicação roda direto na máquina** (`cargo` e
+`npm`), e o **Docker fica só com a infraestrutura** de que a aplicação depende
+(banco de dados, servidor de e-mail de testes). O `mise` define as versões das
+ferramentas, as variáveis de ambiente e as tarefas do dia a dia.
+
+```mermaid
+flowchart LR
+    subgraph local["Máquina local"]
+        web["web<br/>React + Vite<br/>(app/web) :5173"]
+        back["back<br/>Rust + Axum<br/>(api/back) :8080"]
+    end
+    subgraph docker["Docker"]
+        pg[("Postgres<br/>:5432")]
+        mail["Mailpit<br/>SMTP :1025 / UI :8025"]
+    end
+    browser[Navegador] -->|:5173| web
+    web -->|"/api/* (proxy do Vite)"| back
+    back --> pg
+    back -->|SMTP| mail
+    browser -.->|":8025 (ver e-mails)"| mail
+```
+
+O navegador fala só com o Vite. Toda chamada a `/api/*` é repassada pelo proxy
+do Vite ao back. Assim o front não precisa saber o endereço da API e não há
+problema de CORS em desenvolvimento.
+
+> O back ainda não usa o Postgres nem o Mailpit. A infraestrutura e as variáveis
+> `DATABASE_URL`, `SMTP_HOST` e `SMTP_PORT` já estão prontas para quando usar.
+
+## Organização das pastas
+
+| Pasta | Conteúdo |
+|---|---|
+| `api/` | Serviços de back-end. Cada serviço é uma subpasta independente, com seu próprio `Cargo.toml`. |
+| `api/back/` | API principal, em Rust com Axum. |
+| `app/` | Aplicações de front-end. |
+| `app/web/` | SPA em React + TypeScript, servida pelo Vite. |
+| `docs/` | Documentação (arquitetura, decisões, guias). |
+| `scripts/` | Scripts chamados pelas tarefas do `mise.toml`. |
+| `refs/` | Referências locais para a IA consultar. Conteúdo fora do git (ver abaixo). |
+
+`api/` fica na raiz para comportar futuros microsserviços lado a lado com o
+`back` (ex.: `api/builds/`, `api/catalogo/`).
+
+### Pasta `refs/`
+
+Material de referência para **assistentes de IA** (Claude Code, Cursor etc.)
+lerem enquanto trabalham no projeto. Exemplos:
+
+- documentação de bibliotecas e APIs (Axum, sqlx, API pública do Warframe...);
+- dados do jogo (listas de mods, warframes, fórmulas de dano);
+- exemplos de builds, prints de tela, PDFs, anotações.
+
+Regras:
+
+- **O conteúdo não é versionado.** O `.gitignore` da raiz ignora `refs/*`,
+  exceto o `refs/.gitkeep`, que mantém a pasta no repositório. Cada pessoa
+  monta o seu `refs/` localmente.
+- **Não é documentação do projeto.** O que for decisão ou conhecimento do
+  sistema vai para `docs/`, que é versionado.
+- **Não guarde segredos** (tokens, `.env` de produção): mesmo fora do git, a IA
+  pode ler e repetir esse conteúdo.
+
+### Arquivos `.gitignore`
+
+| Arquivo | Ignora |
+|---|---|
+| `.gitignore` (raiz) | `.env` e o conteúdo de `refs/` |
+| `app/web/.gitignore` | `node_modules/`, `dist/`, `*.tsbuildinfo`, cache do Vite, logs |
+| `api/back/.gitignore` | `target/` (saída do cargo) |
+
+Cada projeto cuida dos próprios artefatos. Um novo serviço em `api/` deve trazer
+o seu `.gitignore`.
+
+## Componentes
+
+### Front-end — `app/web`
+
+- **Stack:** React 19, TypeScript, Vite.
+- `src/api.ts` concentra as chamadas HTTP e os tipos das respostas. Os
+  componentes não usam `fetch` diretamente.
+- `vite.config.ts` define o proxy `/api` → `API_PROXY_TARGET`
+  (padrão `http://localhost:8080`).
+
+### Back-end — `api/back`
+
+- **Stack:** Rust (edição 2024), Axum, Tokio, tower-http (CORS e trace),
+  tracing.
+- `src/main.rs`: inicializa logs, middlewares e o servidor (porta em `API_PORT`,
+  padrão `8080`).
+- `src/routes.rs`: rotas, todas sob o prefixo `/api`.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/health` | Status e versão da API |
+| GET | `/api/warframes` | Lista de warframes (dados de exemplo, fixos no código) |
+
+Logs controlados por `RUST_LOG` (padrão no `mise.toml`: `info,buildsframe_api=debug`).
+
+### Infraestrutura — `docker-compose.yml`
+
+| Serviço | Imagem | Portas | Para quê |
+|---|---|---|---|
+| `postgres` | `postgres:18-alpine` | 5432 | Banco de dados. Dados persistem no volume `postgres-data`. |
+| `mailpit` | `axllent/mailpit:v1.35` | 1025 (SMTP), 8025 (UI) | Captura todo e-mail enviado pela aplicação, sem entregar de verdade. |
+
+Os dois serviços têm healthcheck. O `docker compose up --wait` só retorna
+quando estão prontos, então o back nunca sobe antes do banco.
+
+## Ambiente de desenvolvimento
+
+### Ferramentas e variáveis — `mise.toml`
+
+- `[tools]`: Node 24, Rust 1.100 e `watchexec` (reinicia o back ao salvar).
+  `mise install` instala todas.
+- `[env]`: variáveis de ambiente de desenvolvimento (credenciais do Postgres,
+  `DATABASE_URL`, SMTP, porta da API, `RUST_LOG`). Valem para todas as tarefas e
+  também são lidas pelo `docker-compose.yml`. A referência de todas as
+  variáveis está em [variaveis-de-ambiente.md](variaveis-de-ambiente.md).
+
+### Fluxo do `mise run dev`
+
+```mermaid
+sequenceDiagram
+    actor Dev
+    participant script as scripts/dev.sh
+    participant docker as docker compose
+    participant back as back (cargo)
+    participant web as web (npm)
+    Dev->>script: mise run dev
+    script->>docker: up -d --wait
+    docker-->>script: Postgres e Mailpit prontos
+    script->>back: watchexec -- cargo run
+    script->>web: npm install && npm run dev
+    Dev->>script: Ctrl+C
+    script->>back: encerra
+    script->>web: encerra
+    script->>docker: down
+```
+
+Detalhes do `scripts/dev.sh`:
+
+- **Processos isolados:** back e front rodam cada um no próprio grupo de
+  processos (`setsid`). No encerramento, o script mata o grupo inteiro
+  (watchexec, cargo, binário da API, npm, vite), sem deixar nada órfão
+  ocupando porta.
+- **Encerramento garantido:** um `trap` encerra os processos e roda
+  `docker compose down` no Ctrl+C, ou quando back ou front terminam sozinhos.
+- **Ctrl+C direto do terminal:** a tarefa está com `raw = true` no `mise.toml`,
+  para o script receber o sinal sem passar pelo mise.
+- **Saída prefixada:** a saída de cada processo aparece com `[back]` ou `[web]`,
+  mantendo as cores.
+
+## Como adicionar um novo serviço de back-end
+
+1. Criar `api/<nome>/` com `Cargo.toml`, `src/` e `.gitignore`, usando `api/back` como modelo.
+2. Escolher uma porta livre e criar as variáveis dele no `[env]` do `mise.toml`.
+3. Adicionar uma tarefa `<nome>:dev` no `mise.toml` e uma linha
+   `start <nome> <cor> api/<nome> "..."` no `scripts/dev.sh`.
+4. Se o front for consumir o serviço, adicionar uma entrada de proxy em
+   `app/web/vite.config.ts`.
+5. Se o serviço precisar de infra nova (Redis, fila etc.), adicionar ao
+   `docker-compose.yml`, com healthcheck.
+6. Documentar as rotas na seção do serviço neste arquivo.
+
+## Próximos passos
+
+- Conectar o back ao Postgres (ex.: `sqlx`) com migrações.
+- Modelo de domínio de builds: warframes, armas, mods, arcanes, polaridades.
+- Importar dados reais do jogo no lugar dos dados de exemplo.
+- Envio de e-mail pelo back, testado via Mailpit.
+- Build e imagens de produção.

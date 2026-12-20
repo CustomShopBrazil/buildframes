@@ -1,0 +1,70 @@
+[tools]
+node = "24"
+rust = "1.100"
+watchexec = "2.9.1" # reinicia o back ao salvar arquivos
+
+[env]
+COMPOSE_PROJECT_NAME = "buildsframe"
+
+# Postgres (docker-compose.yml)
+POSTGRES_USER = "buildsframe"
+POSTGRES_PASSWORD = "buildsframe"
+POSTGRES_DB = "buildsframe"
+POSTGRES_PORT = "5432"
+DATABASE_URL = "postgres://buildsframe:buildsframe@localhost:5432/buildsframe"
+
+# Mailpit (SMTP falso)
+SMTP_HOST = "localhost"
+SMTP_PORT = "1025"
+
+# Back
+API_PORT = "8080"
+RUST_LOG = "info,buildsframe_api=debug"
+
+# Front: para onde o Vite repassa /api
+API_PROXY_TARGET = "http://localhost:8080"
+
+# ---------- Desenvolvimento ----------
+[tasks.dev]
+description = "Sobe a infra (Docker) e roda back e front localmente; Ctrl+C encerra tudo"
+run = "./scripts/dev.sh"
+raw = true # o script recebe o Ctrl+C direto do terminal
+
+[tasks."back:dev"]
+description = "Roda só o back (api/back), reiniciando ao salvar"
+dir = "api/back"
+run = "watchexec -r -w src -w Cargo.toml -- cargo run"
+
+[tasks."web:dev"]
+description = "Roda só o front (app/web)"
+dir = "app/web"
+run = "npm install --no-audit --no-fund && npm run dev"
+
+# ---------- Infra (Docker) ----------
+[tasks."infra:up"]
+description = "Sobe Postgres e Mailpit em segundo plano"
+run = "docker compose up -d --wait"
+
+[tasks."infra:down"]
+description = "Derruba Postgres e Mailpit (mantém os dados)"
+run = "docker compose down"
+
+[tasks."infra:reset"]
+description = "Derruba a infra e APAGA os dados do banco"
+run = "docker compose down -v"
+
+[tasks."infra:logs"]
+description = "Acompanha os logs da infra"
+run = "docker compose logs -f"
+
+[tasks."db:psql"]
+description = "Abre o psql no banco de desenvolvimento"
+run = "docker compose exec postgres psql -U $POSTGRES_USER -d $POSTGRES_DB"
+
+# ---------- Qualidade ----------
+[tasks.check]
+description = "fmt + clippy no back e build de produção do front"
+run = [
+  "cd api/back && cargo fmt --check && cargo clippy -- -D warnings",
+  "cd app/web && npm run build",
+]

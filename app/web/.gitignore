@@ -1,0 +1,13 @@
+# Dependências
+node_modules/
+
+# Build
+dist/
+*.tsbuildinfo
+
+# Cache do Vite
+.vite/
+
+# Logs
+*.log
+npm-debug.log*
