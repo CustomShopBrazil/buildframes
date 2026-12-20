@@ -2,6 +2,7 @@
 node = "24"
 rust = "1.100"
 watchexec = "2.9.1" # reinicia o back ao salvar arquivos
+cocogitto = "7.0.0" # valida mensagens de commit (Conventional Commits)
 
 [env]
 COMPOSE_PROJECT_NAME = "buildsframe"
@@ -60,6 +61,17 @@ run = "docker compose logs -f"
 [tasks."db:psql"]
 description = "Abre o psql no banco de desenvolvimento"
 run = "docker compose exec postgres psql -U $POSTGRES_USER -d $POSTGRES_DB"
+
+# ---------- Git ----------
+[tasks."hooks:install"]
+description = "Instala o git hook que valida as mensagens de commit"
+run = "mise generate git-pre-commit --hook commit-msg --task commit-msg --write"
+
+[tasks.commit-msg]
+description = "Valida uma mensagem de commit (chamada pelo git hook)"
+hide = true
+# o git hook passa o arquivo da mensagem como argumento, anexado ao comando
+run = "cog verify --ignore-merge-commits --ignore-fixup-commits --file"
 
 # ---------- Qualidade ----------
 [tasks.check]

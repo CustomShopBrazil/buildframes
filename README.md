@@ -14,6 +14,7 @@ Pré-requisitos: `mise` e `docker` (com o plugin `compose`).
 ```bash
 mise trust      # só na primeira vez: libera o mise.toml do projeto
 mise install    # instala Node, Rust e watchexec nas versões do projeto
+mise run hooks:install  # só na primeira vez (requer git init): valida mensagens de commit
 mise run dev    # sobe a infra e roda back e front
 ```
 
@@ -43,6 +44,7 @@ mise run dev    # sobe a infra e roda back e front
 | `mise run infra:reset` | Derruba a infra e **apaga** os dados do banco |
 | `mise run infra:logs` | Acompanha os logs da infra |
 | `mise run db:psql` | Abre o `psql` no banco de desenvolvimento |
+| `mise run hooks:install` | Instala o git hook que valida as mensagens de commit |
 | `mise run check` | `cargo fmt` + `clippy` no back e build de produção do front |
 
 Em desenvolvimento, as variáveis de ambiente (`DATABASE_URL`, `SMTP_HOST`, `API_PORT`...)
@@ -62,9 +64,29 @@ buildsframe/
 ├── refs/           # referências locais para a IA (fora do git)
 ├── scripts/        # scripts usados pelas tarefas do mise
 ├── .env-example         # todas as variáveis do sistema (referência para infra)
+├── cog.toml             # escopos permitidos nos commits
+├── CONTRIBUTING.md      # padrão de commits e regras de contribuição
 ├── docker-compose.yml   # só infra: Postgres e Mailpit
 └── mise.toml
 ```
+
+## Commits
+
+O projeto usa [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/):
+
+```
+<tipo>(<escopo>): <descrição>
+
+feat(back): adiciona rota de builds
+fix(web): corrige tabela de warframes
+docs: documenta variáveis de SMTP
+```
+
+- **Tipos:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
+- **Escopos:** `web`, `back`, `infra`, `docs`, `deps` (definidos no [`cog.toml`](cog.toml))
+- **Validação:** um git hook (`mise run hooks:install`) rejeita commits fora do padrão.
+
+Regras completas e exemplos no [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Pasta `refs/`
 
@@ -77,3 +99,4 @@ prints, PDFs. O conteúdo **não vai para o git**, só a pasta existe no reposit
 
 - [Arquitetura](docs/arquitetura.md)
 - [Variáveis de ambiente](docs/variaveis-de-ambiente.md)
+- [Como contribuir](CONTRIBUTING.md)

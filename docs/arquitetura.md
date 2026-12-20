@@ -168,7 +168,8 @@ Detalhes do `scripts/dev.sh`:
    `app/web/vite.config.ts`.
 5. Se o serviço precisar de infra nova (Redis, fila etc.), adicionar ao
    `docker-compose.yml`, com healthcheck.
-6. Documentar as rotas na seção do serviço neste arquivo.
+6. Adicionar o nome do serviço como escopo de commit no `cog.toml`.
+7. Documentar as rotas na seção do serviço neste arquivo.
 
 ## Próximos passos
 
