@@ -146,12 +146,22 @@ flowchart LR
   comentário falha sem derrubar o job, e o resultado continua no resumo da
   execução.
 
-### Bloquear o merge quando falhar
+### Regras das branches (ruleset "Basic")
 
-Os workflows marcam o PR como falho, mas **quem impede o merge é a proteção de
-branch do GitHub**. Para ativar: *Settings → Branches → Add rule* para `master`
-e `stage`, marcando *Require status checks to pass* com os checks
-`Verificações e testes`, `Auditoria de dependências` e `Cobertura de testes`.
+Quem impede o merge de um PR com falha é o **ruleset "Basic"** do GitHub
+(*Settings → Rules → Rulesets*), aplicado a `master` e `stage`:
+
+| Regra | Efeito |
+|---|---|
+| Exigir pull request | Ninguém faz push direto: tudo entra por PR, com **1 aprovação**. A aprovação cai se o PR receber push novo. |
+| Exigir status checks | Os checks `Verificações e testes`, `Auditoria de dependências` e `Cobertura de testes` precisam passar. |
+| Bloquear exclusão | A branch não pode ser apagada. |
+| Bloquear force push | O histórico não pode ser reescrito. |
+| Code quality / code coverage | Regras nativas do GitHub (Code Quality e cobertura). Hoje sem limite configurado. |
+
+**Ao renomear um job** (o `name:` dentro de `jobs:` nos workflows), atualize
+também os status checks exigidos no ruleset. Senão o GitHub fica esperando um
+check que nunca chega, e todo PR fica bloqueado.
 
 ### Validar os workflows localmente
 

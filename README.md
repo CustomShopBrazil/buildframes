@@ -88,6 +88,7 @@ buildsframe/
 ├── .env-example         # todas as variáveis do sistema (copie para .env para sobrescrever)
 ├── cog.toml             # escopos permitidos nos commits
 ├── CONTRIBUTING.md      # padrão de commits e regras de contribuição
+├── LICENSE              # licença MIT
 ├── docker-compose.yml   # só infra: Postgres e Mailpit
 └── mise.toml
 ```
@@ -136,3 +137,7 @@ prints, PDFs. O conteúdo **não vai para o git**, só a pasta existe no reposit
 - [Variáveis de ambiente](docs/variaveis-de-ambiente.md)
 - [Qualidade: testes, auditoria e cobertura](docs/qualidade.md)
 - [Como contribuir](CONTRIBUTING.md)
+
+## Licença
+
+Distribuído sob a licença [MIT](LICENSE).
