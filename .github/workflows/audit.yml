@@ -3,12 +3,12 @@
 # porque novas vulnerabilidades surgem sem nenhuma mudança no código.
 name: Audit
 
+# Pipeline de PR: roda só em pull requests para master e stage.
+# Não roda no merge/push (as pipelines de deploy cuidarão disso).
 on:
   pull_request:
     branches: [master, stage]
-  push:
-    branches: [master, stage]
-  workflow_dispatch:
+  workflow_dispatch: # execução manual pela aba Actions
   schedule:
     - cron: "0 9 * * 1" # segunda-feira, 06:00 (BRT)
 
