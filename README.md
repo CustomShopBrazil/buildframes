@@ -47,10 +47,26 @@ mise run dev    # sobe a infra e roda back e front
 | `mise run hooks:install` | Instala o git hook que valida as mensagens de commit |
 | `mise run check` | `cargo fmt` + `clippy` no back e build de produção do front |
 
-Em desenvolvimento, as variáveis de ambiente (`DATABASE_URL`, `SMTP_HOST`, `API_PORT`...)
-ficam na seção `[env]` do `mise.toml` e valem para todas as tarefas. A lista completa,
-para montar outros ambientes, está no [`.env-example`](.env-example) e em
-[docs/variaveis-de-ambiente.md](docs/variaveis-de-ambiente.md).
+## Variáveis de ambiente
+
+Os valores padrão de desenvolvimento (`DATABASE_URL`, `SMTP_HOST`, `API_PORT`...) ficam
+na seção `[env]` do `mise.toml` e valem para todas as tarefas. **Não precisa configurar
+nada para rodar o projeto.**
+
+Para mudar algum valor só na sua máquina, crie um **`.env` na raiz**. As variáveis dele
+**sobrescrevem** as do `mise.toml`:
+
+```bash
+cp .env-example .env   # mantenha só as linhas que quer mudar
+mise env               # confere os valores que o mise está usando
+```
+
+- O `.env` é opcional e fica fora do git: é o lugar para valores pessoais e segredos.
+- Nunca altere o `mise.toml` para uma configuração só sua: use o `.env`.
+- Variáveis ligadas mudam juntas (ex.: `POSTGRES_PORT` e a porta no `DATABASE_URL`).
+
+A lista completa, também usada para montar outros ambientes, está no
+[`.env-example`](.env-example) e em [docs/variaveis-de-ambiente.md](docs/variaveis-de-ambiente.md).
 
 ## Estrutura
 
@@ -63,7 +79,7 @@ buildsframe/
 ├── docs/           # documentação do projeto
 ├── refs/           # referências locais para a IA (fora do git)
 ├── scripts/        # scripts usados pelas tarefas do mise
-├── .env-example         # todas as variáveis do sistema (referência para infra)
+├── .env-example         # todas as variáveis do sistema (copie para .env para sobrescrever)
 ├── cog.toml             # escopos permitidos nos commits
 ├── CONTRIBUTING.md      # padrão de commits e regras de contribuição
 ├── docker-compose.yml   # só infra: Postgres e Mailpit

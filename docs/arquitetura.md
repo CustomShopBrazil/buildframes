@@ -72,7 +72,7 @@ Regras:
 
 | Arquivo | Ignora |
 |---|---|
-| `.gitignore` (raiz) | `.env` e o conteúdo de `refs/` |
+| `.gitignore` (raiz) | `.env` (sobrescritas locais e segredos) e o conteúdo de `refs/` |
 | `app/web/.gitignore` | `node_modules/`, `dist/`, `*.tsbuildinfo`, cache do Vite, logs |
 | `api/back/.gitignore` | `target/` (saída do cargo) |
 
@@ -118,12 +118,18 @@ quando estão prontos, então o back nunca sobe antes do banco.
 
 ### Ferramentas e variáveis — `mise.toml`
 
-- `[tools]`: Node 24, Rust 1.100 e `watchexec` (reinicia o back ao salvar).
-  `mise install` instala todas.
-- `[env]`: variáveis de ambiente de desenvolvimento (credenciais do Postgres,
+- `[tools]`: Node 24, Rust 1.100, `watchexec` (reinicia o back ao salvar) e
+  `cocogitto` (valida mensagens de commit). `mise install` instala todas.
+- `[env]`: valores padrão de desenvolvimento (credenciais do Postgres,
   `DATABASE_URL`, SMTP, porta da API, `RUST_LOG`). Valem para todas as tarefas e
-  também são lidas pelo `docker-compose.yml`. A referência de todas as
-  variáveis está em [variaveis-de-ambiente.md](variaveis-de-ambiente.md).
+  também são lidas pelo `docker-compose.yml`.
+- **`.env` na raiz (opcional, fora do git)**: carregado pela linha
+  `_.file = ".env"`, no fim do `[env]`. As variáveis dele **sobrescrevem** os
+  padrões do `mise.toml`. É onde cada pessoa coloca configurações só suas e
+  segredos. O Docker Compose também lê esse arquivo.
+
+A referência de todas as variáveis, com a ordem de prioridade, está em
+[variaveis-de-ambiente.md](variaveis-de-ambiente.md).
 
 ### Fluxo do `mise run dev`
 

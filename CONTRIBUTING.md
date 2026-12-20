@@ -107,6 +107,16 @@ cog verify "feat(back): adiciona rota de builds"
 Merges (`Merge branch ...`) e commits `fixup!`/`squash!` são ignorados pela
 validação.
 
+## Variáveis de ambiente
+
+- O `mise.toml` guarda só os **valores padrão do projeto**, iguais para todo mundo.
+- Para uma configuração só sua (outra porta, uma chave de API real...), crie um
+  **`.env` na raiz** a partir do `.env-example`. As variáveis dele **sobrescrevem**
+  as do `mise.toml`, e o arquivo nunca vai para o git.
+- Não commite alterações no `mise.toml` que só fazem sentido na sua máquina.
+
+Detalhes em [docs/variaveis-de-ambiente.md](docs/variaveis-de-ambiente.md).
+
 ## Documentação
 
 - Mudou arquitetura, pastas ou fluxo de desenvolvimento: atualize
