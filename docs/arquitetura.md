@@ -43,7 +43,8 @@ problema de CORS em desenvolvimento.
 | `app/` | Aplicações de front-end. |
 | `app/web/` | SPA em React + TypeScript, servida pelo Vite. |
 | `docs/` | Documentação (arquitetura, decisões, guias). |
-| `scripts/` | Scripts chamados pelas tarefas do `mise.toml`. |
+| `scripts/` | Scripts chamados pelas tarefas do `mise.toml`. `scripts/qa/` tem os de qualidade (ver [qualidade.md](qualidade.md)). |
+| `.github/` | Pipelines do GitHub Actions (CI, Audit, Coverage) e a action compartilhada `setup`. |
 | `refs/` | Referências locais para a IA consultar. Conteúdo fora do git (ver abaixo). |
 
 `api/` fica na raiz para comportar futuros microsserviços lado a lado com o
@@ -118,8 +119,10 @@ quando estão prontos, então o back nunca sobe antes do banco.
 
 ### Ferramentas e variáveis — `mise.toml`
 
-- `[tools]`: Node 24, Rust 1.100, `watchexec` (reinicia o back ao salvar) e
-  `cocogitto` (valida mensagens de commit). `mise install` instala todas.
+- `[tools]`: Node 24, Rust 1.100, `watchexec` (reinicia o back ao salvar),
+  `cocogitto` (valida mensagens de commit), `cargo-audit` e `cargo-llvm-cov`
+  (auditoria e cobertura do back) e `actionlint` (valida os workflows).
+  `mise install` instala todas, e o CI usa as mesmas versões.
 - `[env]`: valores padrão de desenvolvimento (credenciais do Postgres,
   `DATABASE_URL`, SMTP, porta da API, `RUST_LOG`). Valem para todas as tarefas e
   também são lidas pelo `docker-compose.yml`.
@@ -175,7 +178,9 @@ Detalhes do `scripts/dev.sh`:
 5. Se o serviço precisar de infra nova (Redis, fila etc.), adicionar ao
    `docker-compose.yml`, com healthcheck.
 6. Adicionar o nome do serviço como escopo de commit no `cog.toml`.
-7. Documentar as rotas na seção do serviço neste arquivo.
+7. Incluir o serviço nos scripts de `scripts/qa/` (check, tests, audit,
+   coverage) para ele entrar nas pipelines.
+8. Documentar as rotas na seção do serviço neste arquivo.
 
 ## Próximos passos
 

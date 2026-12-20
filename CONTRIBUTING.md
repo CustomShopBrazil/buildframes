@@ -58,7 +58,7 @@ Os escopos permitidos ficam em [`cog.toml`](cog.toml), um por área do repositó
 |---|---|
 | `web` | `app/web` (front) |
 | `back` | `api/back` (API) |
-| `infra` | `docker-compose.yml`, `mise.toml`, `scripts/` |
+| `infra` | `docker-compose.yml`, `mise.toml`, `scripts/`, `.github/` |
 | `docs` | `docs/`, `README.md`, `CONTRIBUTING.md` |
 | `deps` | Atualização de dependências |
 
@@ -106,6 +106,20 @@ cog verify "feat(back): adiciona rota de builds"
 
 Merges (`Merge branch ...`) e commits `fixup!`/`squash!` são ignorados pela
 validação.
+
+## Antes de abrir um PR
+
+Rode localmente o mesmo que as pipelines vão rodar:
+
+```bash
+mise run check   # fmt, lint e build
+mise run tests   # testes do back e do front
+mise run audit   # dependências vulneráveis
+```
+
+PRs para `master` e `stage` passam pelas pipelines **CI**, **Audit** e
+**Coverage**, e cada uma comenta o resultado no PR. Código novo deve vir com
+testes. Veja [docs/qualidade.md](docs/qualidade.md).
 
 ## Variáveis de ambiente
 

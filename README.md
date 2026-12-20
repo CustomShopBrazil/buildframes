@@ -46,6 +46,10 @@ mise run dev    # sobe a infra e roda back e front
 | `mise run db:psql` | Abre o `psql` no banco de desenvolvimento |
 | `mise run hooks:install` | Instala o git hook que valida as mensagens de commit |
 | `mise run check` | `cargo fmt` + `clippy` no back e build de produção do front |
+| `mise run tests` | Testes do back e do front; lista os que falharam |
+| `mise run audit` | Dependências vulneráveis do back e do front (bloqueia a partir de high) |
+| `mise run test:coverage` | Cobertura de testes do back e do front |
+| `mise run ci:lint` | Valida os workflows do GitHub Actions |
 
 ## Variáveis de ambiente
 
@@ -79,12 +83,27 @@ buildsframe/
 ├── docs/           # documentação do projeto
 ├── refs/           # referências locais para a IA (fora do git)
 ├── scripts/        # scripts usados pelas tarefas do mise
+│   └── qa/         # testes, auditoria, cobertura e comentários no PR
+├── .github/        # pipelines do GitHub Actions
 ├── .env-example         # todas as variáveis do sistema (copie para .env para sobrescrever)
 ├── cog.toml             # escopos permitidos nos commits
 ├── CONTRIBUTING.md      # padrão de commits e regras de contribuição
 ├── docker-compose.yml   # só infra: Postgres e Mailpit
 └── mise.toml
 ```
+
+## Qualidade e pipelines
+
+PRs para `master` e `stage` rodam três pipelines no GitHub Actions, e cada uma
+comenta o resultado no PR:
+
+| Pipeline | Equivalente local | O que faz |
+|---|---|---|
+| **CI** | `mise run check` + `mise run tests` | fmt, lint, build e testes do back e do front |
+| **Audit** | `mise run audit` | `npm audit` + `cargo audit`; falha com risco high ou critical |
+| **Coverage** | `mise run test:coverage` | cobertura de testes do back e do front |
+
+Detalhes em [docs/qualidade.md](docs/qualidade.md).
 
 ## Commits
 
@@ -115,4 +134,5 @@ prints, PDFs. O conteúdo **não vai para o git**, só a pasta existe no reposit
 
 - [Arquitetura](docs/arquitetura.md)
 - [Variáveis de ambiente](docs/variaveis-de-ambiente.md)
+- [Qualidade: testes, auditoria e cobertura](docs/qualidade.md)
 - [Como contribuir](CONTRIBUTING.md)
