@@ -7,12 +7,40 @@ que serve e o que configurar em cada ambiente.
 
 | Ambiente | Fonte |
 |---|---|
-| Desenvolvimento | Seção `[env]` do `mise.toml`, carregada automaticamente pelo mise (`mise run ...`, shims ou `mise activate`). Não precisa de `.env`. |
+| Desenvolvimento | Seção `[env]` do `mise.toml`, carregada automaticamente pelo mise (`mise run ...`, shims ou `mise activate`), mais o `.env` da raiz, se existir. |
 | Produção / homologação | A plataforma de deploy: secrets do orquestrador, variáveis do serviço de hospedagem, `.env` no servidor etc. |
 
 O arquivo [`.env-example`](../.env-example) na raiz lista todas as variáveis,
 agrupadas por `# front`, `# back` e `# infra`, com valores de desenvolvimento.
 É o ponto de partida para montar os secrets de cada ambiente.
+
+### Sobrescrevendo valores em desenvolvimento
+
+O `mise.toml` já traz valores padrão que funcionam sem configuração nenhuma.
+Para mudar algum só na sua máquina (outra porta, uma chave de API real...),
+crie um `.env` na raiz:
+
+```bash
+cp .env-example .env   # depois apague as linhas que não quer mudar
+```
+
+O mise lê esse arquivo pela linha `_.file = ".env"`, que fica **no fim** do
+`[env]`. A ordem define a prioridade:
+
+1. Valores do `[env]` do `mise.toml` (padrões do projeto)
+2. `.env` da raiz, que **sobrescreve** os de cima
+
+Detalhes:
+
+- O `.env` é opcional. Sem ele, o mise segue só com os padrões, sem erro.
+- O `.env` está no `.gitignore`: é o lugar para valores pessoais e segredos.
+- O Docker Compose também lê o `.env` da raiz automaticamente, então as
+  variáveis `POSTGRES_*` ficam consistentes mesmo rodando `docker compose` fora
+  do mise.
+- **Variáveis que dependem umas das outras precisam ser mudadas juntas.**
+  Ex.: ao trocar `POSTGRES_PORT` para `5433`, ajuste também a porta no
+  `DATABASE_URL`.
+- Depois de criar ou editar o `.env`, confira o resultado com `mise env`.
 
 **Mantenha os três em sincronia:** ao criar, renomear ou remover uma variável,
 atualize o `mise.toml`, o `.env-example` e esta página.

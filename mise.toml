@@ -25,6 +25,10 @@ RUST_LOG = "info,buildsframe_api=debug"
 # Front: para onde o Vite repassa /api
 API_PROXY_TARGET = "http://localhost:8080"
 
+# Sobrescritas locais (opcional, fora do git): copie .env-example para .env e
+# altere só o necessário. Fica por último para ter prioridade sobre os valores acima.
+_.file = ".env"
+
 # ---------- Desenvolvimento ----------
 [tasks.dev]
 description = "Sobe a infra (Docker) e roda back e front localmente; Ctrl+C encerra tudo"
