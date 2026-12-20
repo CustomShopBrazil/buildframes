@@ -153,7 +153,7 @@ Quem impede o merge de um PR com falha é o **ruleset "Basic"** do GitHub
 
 | Regra | Efeito |
 |---|---|
-| Exigir pull request | Ninguém faz push direto: tudo entra por PR, com **1 aprovação**. A aprovação cai se o PR receber push novo. |
+| Exigir pull request | Ninguém faz push direto: tudo entra por PR. **Não exige aprovação**: a trava são os status checks. |
 | Exigir status checks | Os checks `Verificações e testes`, `Auditoria de dependências` e `Cobertura de testes` precisam passar. |
 | Bloquear exclusão | A branch não pode ser apagada. |
 | Bloquear force push | O histórico não pode ser reescrito. |
