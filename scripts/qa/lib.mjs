@@ -1,13 +1,22 @@
 // Utilitários compartilhados pelos scripts de qualidade (check, tests, audit, coverage).
 import { spawn } from 'node:child_process'
-import { appendFileSync, existsSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-// QA_WEB_DIR / QA_BACK_DIR permitem apontar para outra pasta (usado para testar os scripts)
+// QA_WEB_DIR / QA_API_DIR permitem apontar para outra pasta (usado para testar os scripts)
 export const WEB = process.env.QA_WEB_DIR ?? join(ROOT, 'app/web')
-export const BACK = process.env.QA_BACK_DIR ?? join(ROOT, 'api/back')
+const API = process.env.QA_API_DIR ?? join(ROOT, 'api')
+
+/**
+ * Serviços Rust: toda subpasta de api/ com Cargo.toml (back, data_warframe...).
+ * Um serviço novo entra automaticamente em check, tests, audit e coverage.
+ */
+export const RUST_SERVICES = readdirSync(API, { withFileTypes: true })
+  .filter((d) => d.isDirectory() && existsSync(join(API, d.name, 'Cargo.toml')))
+  .map((d) => ({ name: d.name, dir: join(API, d.name) }))
+  .sort((a, b) => a.name.localeCompare(b.name))
 
 // ---------- terminal ----------
 const tty = process.stdout.isTTY || process.env.FORCE_COLOR

@@ -1,10 +1,12 @@
 // mise run check — formatação, lint e build do back e do front.
 // Mostra quais verificações falharam e sai com código 1 se alguma falhar.
-import { BACK, WEB, c, codeBlock, details, ensureRustComponents, ensureWebDeps, mdTable, run, stripAnsi, tail, title, writeReport } from './lib.mjs'
+import { RUST_SERVICES, WEB, c, codeBlock, details, ensureRustComponents, ensureWebDeps, mdTable, run, stripAnsi, tail, title, writeReport } from './lib.mjs'
 
 const checks = [
-  { project: 'back', name: 'Formatação (cargo fmt)', cmd: 'cargo', args: ['fmt', '--check'], cwd: BACK },
-  { project: 'back', name: 'Lint (cargo clippy)', cmd: 'cargo', args: ['clippy', '--all-targets', '--', '-D', 'warnings'], cwd: BACK },
+  ...RUST_SERVICES.flatMap((s) => [
+    { project: s.name, name: 'Formatação (cargo fmt)', cmd: 'cargo', args: ['fmt', '--check'], cwd: s.dir },
+    { project: s.name, name: 'Lint (cargo clippy)', cmd: 'cargo', args: ['clippy', '--all-targets', '--', '-D', 'warnings'], cwd: s.dir },
+  ]),
   { project: 'web', name: 'Tipos e build (tsc + vite build)', cmd: 'npm', args: ['run', 'build'], cwd: WEB },
 ]
 

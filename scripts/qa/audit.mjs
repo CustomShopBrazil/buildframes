@@ -1,6 +1,6 @@
 // mise run audit — vulnerabilidades nas dependências do front (npm audit) e do back (cargo audit).
 // Lista todos os pacotes com risco; sai com código 1 se houver risco >= AUDIT_LEVEL (padrão: high).
-import { BACK, WEB, c, codeBlock, details, ensureWebDeps, mdTable, run, tail, title, writeReport } from './lib.mjs'
+import { RUST_SERVICES, WEB, c, codeBlock, details, ensureWebDeps, mdTable, run, tail, title, writeReport } from './lib.mjs'
 
 const LEVELS = ['info', 'low', 'moderate', 'high', 'critical']
 const ICON = { critical: '🟣', high: '🔴', moderate: '🟠', low: '🟡', info: '⚪', unknown: '⚫' }
@@ -76,19 +76,20 @@ async function webAudit() {
   return { project: 'web', items }
 }
 
-async function backAudit() {
-  title('[back] cargo audit')
-  const { out } = await run('cargo', ['audit', '--json'], { cwd: BACK, echo: false })
+async function rustAudit(service) {
+  const project = service.name
+  title(`[${project}] cargo audit`)
+  const { out } = await run('cargo', ['audit', '--json'], { cwd: service.dir, echo: false })
   let json
   try {
     json = JSON.parse(out.slice(out.indexOf('{')))
   } catch {
-    return { project: 'back', error: tail(out), items: [] }
+    return { project, error: tail(out), items: [] }
   }
   const items = json.vulnerabilities.list.map((v) => {
     const { severity, score } = severityFromCvss(v.advisory.cvss)
     return {
-      project: 'back',
+      project,
       package: v.package.name,
       version: v.package.version,
       severity,
@@ -100,14 +101,15 @@ async function backAudit() {
   })
   // avisos (crate sem manutenção, versão removida etc.) — informativos, não bloqueiam
   const warnings = Object.entries(json.warnings ?? {}).flatMap(([kind, list]) =>
-    list.map((w) => ({ kind, package: w.package.name, version: w.package.version, id: w.advisory?.id ?? '', title: w.advisory?.title ?? kind })),
+    list.map((w) => ({ project, kind, package: w.package.name, version: w.package.version, id: w.advisory?.id ?? '', title: w.advisory?.title ?? kind })),
   )
   console.log(items.length ? `  ${items.length} vulnerabilidade(s)` : c.green('  nenhuma vulnerabilidade'))
   if (warnings.length) console.log(c.yellow(`  ${warnings.length} aviso(s) (não bloqueiam)`))
-  return { project: 'back', items, warnings }
+  return { project, items, warnings }
 }
 
-const reports = [await webAudit(), await backAudit()]
+const reports = [await webAudit()]
+for (const service of RUST_SERVICES) reports.push(await rustAudit(service))
 const all = reports.flatMap((r) => r.items).sort((a, b) => rank(b.severity) - rank(a.severity))
 const blocking = all.filter((i) => isBlocking(i.severity))
 const errors = reports.filter((r) => r.error)
@@ -124,7 +126,7 @@ for (const i of all) {
   for (const ref of i.refs) console.log(c.dim(`      ${ref.url}`))
   console.log(c.dim(`      correção: ${i.fix.replaceAll('`', '')}`))
 }
-for (const w of warnings) console.log(c.yellow(`  ! aviso [back] ${w.package} ${w.version} — ${w.kind}: ${w.title} ${w.id}`))
+for (const w of warnings) console.log(c.yellow(`  ! aviso [${w.project}] ${w.package} ${w.version} — ${w.kind}: ${w.title} ${w.id}`))
 const failed = blocking.length > 0 || errors.length > 0
 console.log(failed ? c.red(`\n${blocking.length} pacote(s) com risco ${LEVEL} ou maior.`) : c.green(`\nNenhum risco ${LEVEL} ou maior.`))
 
@@ -161,7 +163,7 @@ ${summary}
 
 ${list}
 
-${warnings.length ? details(`⚠️ ${warnings.length} aviso(s) do cargo audit (não bloqueiam)`, mdTable(['Tipo', 'Pacote', 'Aviso'], warnings.map((w) => [w.kind, `\`${w.package}\` ${w.version}`, `${w.id} ${w.title}`]))) : ''}
+${warnings.length ? details(`⚠️ ${warnings.length} aviso(s) do cargo audit (não bloqueiam)`, mdTable(['Projeto', 'Tipo', 'Pacote', 'Aviso'], warnings.map((w) => [`\`${w.project}\``, w.kind, `\`${w.package}\` ${w.version}`, `${w.id} ${w.title}`]))) : ''}
 ${errors.map((r) => details(`💥 [${r.project}] a auditoria não rodou`, codeBlock(r.error))).join('\n')}
 `)
 

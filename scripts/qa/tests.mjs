@@ -3,15 +3,15 @@
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { BACK, WEB, c, codeBlock, details, ensureWebDeps, mdTable, run, stripAnsi, tail, title, writeReport } from './lib.mjs'
+import { RUST_SERVICES, WEB, c, codeBlock, details, ensureWebDeps, mdTable, run, stripAnsi, tail, title, writeReport } from './lib.mjs'
 
 /** Resultado de uma suíte: { project, passed, failed, skipped, failures: [{name, message}], crashed, out } */
 
-async function backTests() {
-  title('[back] cargo test')
-  const { code, out: raw } = await run('cargo', ['test', '--color=always'], { cwd: BACK, env: { CARGO_TERM_COLOR: 'always' } })
+async function rustTests(service) {
+  title(`[${service.name}] cargo test`)
+  const { code, out: raw } = await run('cargo', ['test', '--color=always'], { cwd: service.dir, env: { CARGO_TERM_COLOR: 'always' } })
   const out = stripAnsi(raw)
-  const r = { project: 'back', passed: 0, failed: 0, skipped: 0, failures: [], out }
+  const r = { project: service.name, passed: 0, failed: 0, skipped: 0, failures: [], out }
 
   for (const [, name, status] of out.matchAll(/^test (\S+) \.\.\. (ok|FAILED|ignored)/gm)) {
     if (status === 'ok') r.passed++
@@ -61,14 +61,17 @@ async function webTests() {
   return r
 }
 
-const suites = [await backTests(), await webTests()]
+const suites = []
+for (const service of RUST_SERVICES) suites.push(await rustTests(service))
+suites.push(await webTests())
 
 // ---------- terminal ----------
 title('Resumo dos testes')
+const width = Math.max(...suites.map((s) => s.project.length))
 for (const s of suites) {
   const ok = !s.failed && !s.crashed
   const counts = `${c.green(`${s.passed} passaram`)}, ${s.failed ? c.red(`${s.failed} falharam`) : '0 falharam'}${s.skipped ? `, ${c.yellow(`${s.skipped} ignorados`)}` : ''}`
-  console.log(`  ${ok ? c.green('✓') : c.red('✗')} ${c.bold(s.project.padEnd(4))} ${counts}`)
+  console.log(`  ${ok ? c.green('✓') : c.red('✗')} ${c.bold(s.project.padEnd(width))} ${counts}`)
   if (s.crashed) console.log(c.red('      a suíte não rodou (erro de compilação/execução) — veja a saída acima'))
   for (const f of s.failures) {
     console.log(c.red(`      ✗ ${f.name}`))
