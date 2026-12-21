@@ -23,7 +23,14 @@ SMTP_PORT = "1025"
 
 # Back
 API_PORT = "8080"
-RUST_LOG = "info,buildsframe_api=debug"
+RUST_LOG = "info,buildsframe_api=debug,data_warframe=debug"
+DATA_WARFRAME_URL = "http://localhost:8081" # o back lê os dados do jogo por HTTP
+
+# data_warframe (api/data_warframe): dados oficiais da DE
+DATA_WF_PORT = "8081"
+DATA_WF_DATABASE_URL = "postgres://buildsframe:buildsframe@localhost:5432/buildsframe" # usa o schema "warframe"
+DATA_WF_LOCALES = "en,pt"
+DATA_WF_SYNC_INTERVAL = "3h"
 
 # Front: para onde o Vite repassa /api
 API_PROXY_TARGET = "http://localhost:8080"
@@ -43,6 +50,16 @@ description = "Roda só o back (api/back), reiniciando ao salvar"
 dir = "api/back"
 run = "watchexec -r -w src -w Cargo.toml -- cargo run"
 
+[tasks."data:dev"]
+description = "Roda só o data_warframe (api/data_warframe), reiniciando ao salvar (requer a infra de pé)"
+dir = "api/data_warframe"
+run = "watchexec -r -w src -w migrations -w Cargo.toml -- cargo run"
+
+[tasks."data:sync"]
+description = "Sincroniza agora os dados oficiais da DE e mostra o resumo (requer o Postgres de pé)"
+dir = "api/data_warframe"
+run = "cargo run -q -- sync"
+
 [tasks."web:dev"]
 description = "Roda só o front (app/web)"
 dir = "app/web"
@@ -52,6 +69,10 @@ run = "npm install --no-audit --no-fund && npm run dev"
 [tasks."infra:up"]
 description = "Sobe Postgres e Mailpit em segundo plano"
 run = "docker compose up -d --wait"
+
+[tasks."infra:db"]
+description = "Sobe só o Postgres (usado pelos testes)"
+run = "docker compose up -d --wait postgres"
 
 [tasks."infra:down"]
 description = "Derruba Postgres e Mailpit (mantém os dados)"
@@ -84,19 +105,21 @@ run = "cog verify --ignore-merge-commits --ignore-fixup-commits --file"
 # Scripts em scripts/qa/. Com REPORT_FILE definido, também geram um relatório em
 # markdown (usado pelo CI para comentar no PR).
 [tasks.check]
-description = "Formatação, lint e build do back e do front"
+description = "Formatação, lint e build dos serviços Rust e do front"
 run = "node scripts/qa/check.mjs"
 
 [tasks.tests]
-description = "Roda os testes do back e do front e lista os que falharam"
+description = "Roda os testes dos serviços Rust e do front e lista os que falharam"
+depends = ["infra:db"] # testes de integração do data_warframe usam o Postgres
 run = "node scripts/qa/tests.mjs"
 
 [tasks.audit]
-description = "Lista dependências vulneráveis do back e do front (falha a partir de AUDIT_LEVEL, padrão high)"
+description = "Lista dependências vulneráveis dos serviços Rust e do front (falha a partir de AUDIT_LEVEL, padrão high)"
 run = "node scripts/qa/audit.mjs"
 
 [tasks."test:coverage"]
-description = "Cobertura de testes do back e do front"
+description = "Cobertura de testes dos serviços Rust e do front"
+depends = ["infra:db"]
 run = "node scripts/qa/coverage.mjs"
 
 [tasks."ci:lint"]

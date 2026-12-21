@@ -35,6 +35,7 @@ docker compose up -d --wait || exit 1
 export CARGO_TERM_COLOR=always FORCE_COLOR=1
 
 start back 33 api/back "watchexec -r -w src -w Cargo.toml -- cargo run"
+start data 35 api/data_warframe "watchexec -r -w src -w migrations -w Cargo.toml -- cargo run"
 start web  36 app/web  "npm install --no-audit --no-fund && npm run dev"
 
 cat <<MSG
@@ -42,6 +43,7 @@ cat <<MSG
 ==> Rodando (Ctrl+C para encerrar tudo)
     Front:    http://localhost:5173
     API:      http://localhost:${API_PORT:-8080}/api/health
+    Dados DE: http://localhost:${DATA_WF_PORT:-8081}/health  (mods: /mods, status: /sync/status)
     Mailpit:  http://localhost:8025
     Postgres: ${DATABASE_URL:-localhost:5432}
 
