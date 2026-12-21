@@ -1,0 +1,142 @@
+//! API HTTP: rotas chamadas direto no router (sem subir servidor), com dados sincronizados da DE falsa.
+mod common;
+
+use std::sync::Arc;
+
+use axum::{
+    Router,
+    body::Body,
+    http::{Request, StatusCode, header},
+};
+use common::{FakeDe, fixture, pool, syncer};
+use data_warframe::http::{AppState, router};
+use http_body_util::BodyExt;
+use serde_json::Value;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use tower::ServiceExt;
+
+/// Sincroniza as fixtures (en + pt) e devolve o router pronto.
+async fn app(opts: PgConnectOptions, admin_token: Option<&str>) -> (Router, FakeDe) {
+    let pool = pool(opts).await;
+    let de = FakeDe::start().await;
+    de.publish("en", "h-en", &fixture("en"), 1).await;
+    de.publish("pt", "h-pt", &fixture("pt"), 1).await;
+    let s = Arc::new(syncer(&pool, &de.url(), &de.url(), &["en", "pt"]));
+    s.sync().await.unwrap();
+    let state = AppState {
+        pool,
+        syncer: s,
+        admin_token: admin_token.map(str::to_string),
+    };
+    (router(state), de)
+}
+
+async fn call(app: &Router, req: Request<Body>) -> (StatusCode, Value) {
+    let res = app.clone().oneshot(req).await.unwrap();
+    let status = res.status();
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+async fn get(app: &Router, uri: &str) -> (StatusCode, Value) {
+    call(app, Request::get(uri).body(Body::empty()).unwrap()).await
+}
+
+#[sqlx::test(migrations = false)]
+async fn health(_: PgPoolOptions, opts: PgConnectOptions) {
+    let (app, _de) = app(opts, None).await;
+    let (status, body) = get(&app, "/health").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["status"], "ok");
+}
+
+#[sqlx::test(migrations = false)]
+async fn lista_mods_com_filtros_e_paginacao(_: PgPoolOptions, opts: PgConnectOptions) {
+    let (app, _de) = app(opts, None).await;
+
+    let (status, body) = get(&app, "/mods").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["total"], 8);
+
+    let (_, body) = get(&app, "/mods?q=serra").await;
+    assert_eq!(body["total"], 1);
+    assert_eq!(body["items"][0]["name"], "Serration");
+    assert_eq!(body["items"][0]["polarity"], "madurai");
+    assert_eq!(body["items"][0]["effects"][0]["ranks"][10]["value"], 165.0);
+
+    let (_, body) = get(&app, "/mods?type=primary").await;
+    assert!(
+        body["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|m| m["type"] == "PRIMARY")
+    );
+
+    let (_, body) = get(&app, "/mods?limit=3&offset=3").await;
+    assert_eq!(
+        (
+            body["items"].as_array().unwrap().len(),
+            body["limit"].as_i64()
+        ),
+        (3, Some(3))
+    );
+}
+
+#[sqlx::test(migrations = false)]
+async fn busca_um_mod_pelo_unique_name(_: PgPoolOptions, opts: PgConnectOptions) {
+    let (app, _de) = app(opts, None).await;
+
+    let (status, body) = get(
+        &app,
+        "/mods/Lotus/Upgrades/Mods/Rifle/WeaponDamageAmountMod",
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body["unique_name"],
+        "/Lotus/Upgrades/Mods/Rifle/WeaponDamageAmountMod"
+    );
+    assert_eq!(body["fusion_limit"], 10);
+
+    // em pt: texto traduzido, números continuam os do inglês
+    let (_, body) = get(
+        &app,
+        "/mods/Lotus/Upgrades/Mods/Rifle/WeaponDamageAmountMod?locale=pt",
+    )
+    .await;
+    assert_eq!(body["level_stats"][10][0], "+165% de Dano");
+    assert_eq!(body["effects"][0]["stat"], "damage");
+
+    let (status, _) = get(&app, "/mods/Lotus/Nao/Existe").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = false)]
+async fn status_da_sincronizacao(_: PgPoolOptions, opts: PgConnectOptions) {
+    let (app, _de) = app(opts, None).await;
+    let (status, body) = get(&app, "/sync/status").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["last_run"]["status"], "success");
+    assert_eq!(body["exports"].as_array().unwrap().len(), 2);
+}
+
+#[sqlx::test(migrations = false)]
+async fn sync_manual_exige_token_quando_configurado(_: PgPoolOptions, opts: PgConnectOptions) {
+    let (app, _de) = app(opts, Some("segredo")).await;
+
+    let (status, _) = call(&app, Request::post("/sync").body(Body::empty()).unwrap()).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    let req = Request::post("/sync")
+        .header(header::AUTHORIZATION, "Bearer segredo")
+        .body(Body::empty())
+        .unwrap();
+    let (status, body) = call(&app, req).await;
+    assert_eq!(status, StatusCode::OK);
+    // nada mudou na DE desde a primeira sincronização
+    assert_eq!(body["changed"].as_array().unwrap().len(), 0);
+}
