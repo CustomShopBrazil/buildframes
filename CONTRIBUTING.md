@@ -58,6 +58,7 @@ Os escopos permitidos ficam em [`cog.toml`](cog.toml), um por área do repositó
 |---|---|
 | `web` | `app/web` (front) |
 | `back` | `api/back` (API) |
+| `data-warframe` | `api/data_warframe` (dados oficiais da DE) |
 | `infra` | `docker-compose.yml`, `mise.toml`, `scripts/`, `.github/` |
 | `docs` | `docs/`, `README.md`, `CONTRIBUTING.md` |
 | `deps` | Atualização de dependências |

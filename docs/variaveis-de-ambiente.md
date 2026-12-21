@@ -81,9 +81,10 @@ requisições `/api/*`.
 | `DATABASE_URL` | Sim\* | — | **Sim** | ainda não usada |
 | `SMTP_HOST` | Sim\* | — | Não | ainda não usada |
 | `SMTP_PORT` | Sim\* | — | Não | ainda não usada |
+| `DATA_WARFRAME_URL` | Sim\* | — | Não | ainda não usada |
 
 \* Ainda não são lidas pelo código. Passam a ser obrigatórias quando o back se
-conectar ao banco e enviar e-mails.
+conectar ao banco, enviar e-mails e consumir os dados do jogo.
 
 ### `API_PORT`
 
@@ -98,7 +99,7 @@ Filtro de logs do back, na sintaxe do
 | Exemplo | Efeito |
 |---|---|
 | `info` | Logs `info` ou mais graves de tudo (recomendado em produção) |
-| `info,buildsframe_api=debug` | Também os logs `debug` do código da API (padrão em dev) |
+| `info,buildsframe_api=debug,data_warframe=debug` | Também os logs `debug` do código dos serviços (padrão em dev) |
 | `warn` | Só avisos e erros |
 
 ### `DATABASE_URL`
@@ -120,6 +121,61 @@ Servidor SMTP usado para enviar e-mails.
   implementado, provavelmente serão necessárias também credenciais
   (ex.: `SMTP_USERNAME`, `SMTP_PASSWORD` como secret) e o remetente. Adicione-as
   aqui e no `.env-example` nesse momento.
+
+### `DATA_WARFRAME_URL`
+
+Endereço do [data_warframe](data-warframe.md), de onde o back lê os dados do
+jogo (mods etc.) por HTTP. Em dev é `http://localhost:8081`. Em produção, o
+endereço interno do serviço (ex.: `http://data-warframe:8081`), que não precisa
+ser exposto na internet.
+
+## data_warframe — `api/data_warframe`
+
+Serviço que busca os dados oficiais da DE. Ver [data-warframe.md](data-warframe.md).
+Todas são lidas em `src/config.rs`. O `RUST_LOG` também vale para ele.
+
+| Variável | Obrigatória | Padrão | Secret |
+|---|---|---|---|
+| `DATA_WF_PORT` | Não | `8081` | Não |
+| `DATA_WF_DATABASE_URL` | **Sim** | — | **Sim** |
+| `DATA_WF_LOCALES` | Não | `en,pt` | Não |
+| `DATA_WF_SYNC_INTERVAL` | Não | `3h` | Não |
+| `DATA_WF_SYNC_ON_START` | Não | `true` | Não |
+| `DATA_WF_ADMIN_TOKEN` | Não (recomendada em produção) | — | **Sim** |
+| `DE_ORIGIN_URL` | Não | `https://origin.warframe.com` | Não |
+| `DE_CONTENT_URL` | Não | `https://content.warframe.com` | Não |
+
+### `DATA_WF_DATABASE_URL`
+
+Conexão com o Postgres, no mesmo formato de `DATABASE_URL`. O serviço cria e usa
+o schema **`warframe`** (`search_path=warframe`), então pode apontar para o
+mesmo banco do back sem conflito. Em produção, de preferência use um usuário
+próprio, com permissão só nesse schema.
+
+### `DATA_WF_LOCALES`
+
+Idiomas sincronizados, separados por vírgula, com os códigos da DE: `en`, `pt`,
+`de`, `es`, `fr`, `it`, `ja`, `ko`, `pl`, `ru`, `tc`, `th`, `tr`, `uk`, `zh`.
+O `en` é sempre incluído, porque é a base dos números e das chaves.
+
+### `DATA_WF_SYNC_INTERVAL` / `DATA_WF_SYNC_ON_START`
+
+De quanto em quanto tempo o serviço verifica se a DE publicou dados novos,
+com sufixo `s`, `m`, `h` ou `d` (ex.: `30m`). Cada verificação baixa só o índice
+(~0,5 KB). Os exports só são baixados quando mudam. Com
+`DATA_WF_SYNC_ON_START=false`, a primeira verificação espera um intervalo
+inteiro, o que é útil para subir rápido em dev quando o banco já tem os dados.
+
+### `DATA_WF_ADMIN_TOKEN`
+
+Quando definido, o `POST /sync` exige `Authorization: Bearer <token>`. Vazio,
+qualquer um que alcance o serviço pode disparar uma sincronização. Isso é
+aceitável em dev, mas em produção defina o token.
+
+### `DE_ORIGIN_URL` / `DE_CONTENT_URL`
+
+Endpoints oficiais da DE. Não mude em produção. Existem para os testes
+apontarem para uma DE falsa.
 
 ## Infra — `docker-compose.yml`
 

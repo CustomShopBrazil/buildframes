@@ -4,6 +4,8 @@ Sistema para montar, guardar e comparar builds de **Warframe**.
 
 - **Front-end:** React + TypeScript + Vite (`app/web`), roda localmente com `npm`
 - **Back-end:** Rust + Axum (`api/back`), roda localmente com `cargo`
+- **Dados do jogo:** microsserviço Rust (`api/data_warframe`) que sincroniza os
+  dados oficiais da DE e os entrega por HTTP ([docs](docs/data-warframe.md))
 - **Infra de desenvolvimento:** Postgres e Mailpit em Docker
 - **Orquestração:** [mise](https://mise.jdx.dev) (ferramentas, variáveis de ambiente e tarefas)
 
@@ -15,14 +17,14 @@ Pré-requisitos: `mise` e `docker` (com o plugin `compose`).
 mise trust      # só na primeira vez: libera o mise.toml do projeto
 mise install    # instala Node, Rust e watchexec nas versões do projeto
 mise run hooks:install  # só na primeira vez (requer git init): valida mensagens de commit
-mise run dev    # sobe a infra e roda back e front
+mise run dev    # sobe a infra e roda back, data_warframe e front
 ```
 
 `mise run dev`:
 
 1. sobe Postgres e Mailpit no Docker **em segundo plano** e espera ficarem saudáveis;
-2. roda o back (`cargo run`, reiniciando ao salvar) e o front (`npm run dev`) no seu terminal, com a saída prefixada por `[back]` e `[web]`;
-3. no **Ctrl+C**, encerra back e front e derruba os containers.
+2. roda o back e o data_warframe (`cargo run`, reiniciando ao salvar) e o front (`npm run dev`) no seu terminal, com a saída prefixada por `[back]`, `[data]` e `[web]`;
+3. no **Ctrl+C**, encerra os processos e derruba os containers.
 
 | Serviço | Endereço |
 |---|---|
@@ -38,6 +40,8 @@ mise run dev    # sobe a infra e roda back e front
 |---|---|
 | `mise run dev` | Infra + back + front; Ctrl+C encerra tudo |
 | `mise run back:dev` | Roda só o back (requer a infra de pé) |
+| `mise run data:dev` | Roda só o data_warframe (requer a infra de pé) |
+| `mise run data:sync` | Sincroniza agora os dados da DE e mostra o resumo |
 | `mise run web:dev` | Roda só o front |
 | `mise run infra:up` | Sobe Postgres e Mailpit em segundo plano |
 | `mise run infra:down` | Derruba a infra (os dados do banco ficam) |
@@ -45,10 +49,10 @@ mise run dev    # sobe a infra e roda back e front
 | `mise run infra:logs` | Acompanha os logs da infra |
 | `mise run db:psql` | Abre o `psql` no banco de desenvolvimento |
 | `mise run hooks:install` | Instala o git hook que valida as mensagens de commit |
-| `mise run check` | `cargo fmt` + `clippy` no back e build de produção do front |
-| `mise run tests` | Testes do back e do front; lista os que falharam |
-| `mise run audit` | Dependências vulneráveis do back e do front (bloqueia a partir de high) |
-| `mise run test:coverage` | Cobertura de testes do back e do front |
+| `mise run check` | `cargo fmt` + `clippy` nos serviços Rust e build de produção do front |
+| `mise run tests` | Testes dos serviços Rust e do front; lista os que falharam |
+| `mise run audit` | Dependências vulneráveis dos serviços Rust e do front (bloqueia a partir de high) |
+| `mise run test:coverage` | Cobertura de testes dos serviços Rust e do front |
 | `mise run ci:lint` | Valida os workflows do GitHub Actions |
 
 ## Variáveis de ambiente
@@ -77,7 +81,8 @@ A lista completa, também usada para montar outros ambientes, está no
 ```
 buildsframe/
 ├── api/            # serviços de back-end
-│   └── back/       # API principal (Rust/Axum)
+│   ├── back/       # API principal (Rust/Axum)
+│   └── data_warframe/ # dados oficiais da DE (Rust)
 ├── app/            # aplicações de front-end
 │   └── web/        # SPA em React
 ├── docs/           # documentação do projeto
@@ -100,9 +105,9 @@ comenta o resultado no PR:
 
 | Pipeline | Equivalente local | O que faz |
 |---|---|---|
-| **CI** | `mise run check` + `mise run tests` | fmt, lint, build e testes do back e do front |
+| **CI** | `mise run check` + `mise run tests` | fmt, lint, build e testes dos serviços Rust e do front |
 | **Audit** | `mise run audit` | `npm audit` + `cargo audit`; falha com risco high ou critical |
-| **Coverage** | `mise run test:coverage` | cobertura de testes do back e do front |
+| **Coverage** | `mise run test:coverage` | cobertura de testes dos serviços Rust e do front |
 
 Detalhes em [docs/qualidade.md](docs/qualidade.md).
 
@@ -119,7 +124,7 @@ docs: documenta variáveis de SMTP
 ```
 
 - **Tipos:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
-- **Escopos:** `web`, `back`, `infra`, `docs`, `deps` (definidos no [`cog.toml`](cog.toml))
+- **Escopos:** `web`, `back`, `data-warframe`, `infra`, `docs`, `deps` (definidos no [`cog.toml`](cog.toml))
 - **Validação:** um git hook (`mise run hooks:install`) rejeita commits fora do padrão.
 
 Regras completas e exemplos no [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -135,6 +140,7 @@ prints, PDFs. O conteúdo **não vai para o git**, só a pasta existe no reposit
 
 - [Arquitetura](docs/arquitetura.md)
 - [Variáveis de ambiente](docs/variaveis-de-ambiente.md)
+- [data_warframe: dados oficiais da DE](docs/data-warframe.md)
 - [Qualidade: testes, auditoria e cobertura](docs/qualidade.md)
 - [Como contribuir](CONTRIBUTING.md)
 
