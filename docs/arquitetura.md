@@ -15,7 +15,9 @@ flowchart LR
     subgraph local["Máquina local"]
         web["web<br/>React + Vite<br/>(app/web) :5173"]
         back["back<br/>Rust + Axum<br/>(api/back) :8080"]
+        data["data_warframe<br/>Rust + Axum<br/>(api/data_warframe) :8081"]
     end
+    de["DE PublicExport<br/>(origin/content.warframe.com)"]
     subgraph docker["Docker"]
         pg[("Postgres<br/>:5432")]
         mail["Mailpit<br/>SMTP :1025 / UI :8025"]
@@ -24,6 +26,9 @@ flowchart LR
     web -->|"/api/* (proxy do Vite)"| back
     back --> pg
     back -->|SMTP| mail
+    back -.->|"HTTP (dados do jogo)"| data
+    data -->|"schema warframe"| pg
+    data -->|"índice + exports"| de
     browser -.->|":8025 (ver e-mails)"| mail
 ```
 
@@ -31,8 +36,13 @@ O navegador fala só com o Vite. Toda chamada a `/api/*` é repassada pelo proxy
 do Vite ao back. Assim o front não precisa saber o endereço da API e não há
 problema de CORS em desenvolvimento.
 
-> O back ainda não usa o Postgres nem o Mailpit. A infraestrutura e as variáveis
-> `DATABASE_URL`, `SMTP_HOST` e `SMTP_PORT` já estão prontas para quando usar.
+O **data_warframe** busca os dados oficiais do jogo na DE e os guarda no
+schema `warframe` do Postgres. Os outros serviços leem esses dados **pela API
+HTTP dele**, nunca direto do banco: cada serviço é dono dos próprios dados.
+
+> O back ainda não usa o Postgres, o Mailpit nem o data_warframe. As variáveis
+> `DATABASE_URL`, `SMTP_HOST`, `SMTP_PORT` e `DATA_WARFRAME_URL` já estão prontas
+> para quando usar.
 
 ## Organização das pastas
 
@@ -40,6 +50,7 @@ problema de CORS em desenvolvimento.
 |---|---|
 | `api/` | Serviços de back-end. Cada serviço é uma subpasta independente, com seu próprio `Cargo.toml`. |
 | `api/back/` | API principal, em Rust com Axum. |
+| `api/data_warframe/` | Microsserviço que busca e normaliza os dados oficiais da DE (ver [data-warframe.md](data-warframe.md)). |
 | `app/` | Aplicações de front-end. |
 | `app/web/` | SPA em React + TypeScript, servida pelo Vite. |
 | `docs/` | Documentação (arquitetura, decisões, guias). |
@@ -75,7 +86,7 @@ Regras:
 |---|---|
 | `.gitignore` (raiz) | `.env` (sobrescritas locais e segredos) e o conteúdo de `refs/` |
 | `app/web/.gitignore` | `node_modules/`, `dist/`, `*.tsbuildinfo`, cache do Vite, logs |
-| `api/back/.gitignore` | `target/` (saída do cargo) |
+| `api/back/.gitignore`, `api/data_warframe/.gitignore` | `target/` (saída do cargo) |
 
 Cada projeto cuida dos próprios artefatos. Um novo serviço em `api/` deve trazer
 o seu `.gitignore`.
@@ -103,7 +114,29 @@ o seu `.gitignore`.
 | GET | `/api/health` | Status e versão da API |
 | GET | `/api/warframes` | Lista de warframes (dados de exemplo, fixos no código) |
 
-Logs controlados por `RUST_LOG` (padrão no `mise.toml`: `info,buildsframe_api=debug`).
+Logs controlados por `RUST_LOG` (padrão no `mise.toml`: `info,buildsframe_api=debug,data_warframe=debug`).
+
+### Dados do jogo — `api/data_warframe`
+
+- **Stack:** Rust, Axum, Tokio, `reqwest` (download), `lzma-rs` (índice), `sqlx`
+  (Postgres, com migrações).
+- **Fontes:** só os endpoints oficiais da DE (PublicExport). Hoje sincroniza os
+  mods (`ExportUpgrades`) em `en` e `pt`.
+- **Sincronização:** ao subir e a cada `DATA_WF_SYNC_INTERVAL` (3h). Só baixa um
+  export quando o hash dele muda no índice.
+- **Efeitos em números:** cada efeito vira um modelo (`+{0}% Damage`) com os
+  números de cada rank e, quando reconhecido, campos como `stat`, `unit`,
+  `trigger`, `duration_s` e `max_stacks`.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/health` | Status e versão |
+| GET | `/mods` | Lista de mods com filtros (`q`, `type`, `compat`, `locale`...) |
+| GET | `/mods/{unique_name}` | Um mod |
+| GET | `/sync/status` | Última sincronização e hashes |
+| POST | `/sync` | Sincroniza agora |
+
+Detalhes, formato dos efeitos e modelo de dados em [data-warframe.md](data-warframe.md).
 
 ### Infraestrutura — `docker-compose.yml`
 
@@ -113,7 +146,11 @@ Logs controlados por `RUST_LOG` (padrão no `mise.toml`: `info,buildsframe_api=d
 | `mailpit` | `axllent/mailpit:v1.35` | 1025 (SMTP), 8025 (UI) | Captura todo e-mail enviado pela aplicação, sem entregar de verdade. |
 
 Os dois serviços têm healthcheck. O `docker compose up --wait` só retorna
-quando estão prontos, então o back nunca sobe antes do banco.
+quando estão prontos, então nenhum serviço sobe antes do banco.
+
+O Postgres é compartilhado em dev, mas cada serviço usa o **próprio schema**
+(o data_warframe usa `warframe`). Assim as migrações de um não esbarram nas do
+outro.
 
 ## Ambiente de desenvolvimento
 
@@ -142,50 +179,58 @@ sequenceDiagram
     participant script as scripts/dev.sh
     participant docker as docker compose
     participant back as back (cargo)
+    participant data as data_warframe (cargo)
     participant web as web (npm)
     Dev->>script: mise run dev
     script->>docker: up -d --wait
     docker-->>script: Postgres e Mailpit prontos
     script->>back: watchexec -- cargo run
+    script->>data: watchexec -- cargo run
     script->>web: npm install && npm run dev
     Dev->>script: Ctrl+C
     script->>back: encerra
+    script->>data: encerra
     script->>web: encerra
     script->>docker: down
 ```
 
 Detalhes do `scripts/dev.sh`:
 
-- **Processos isolados:** back e front rodam cada um no próprio grupo de
+- **Processos isolados:** back, data_warframe e front rodam cada um no próprio grupo de
   processos (`setsid`). No encerramento, o script mata o grupo inteiro
   (watchexec, cargo, binário da API, npm, vite), sem deixar nada órfão
   ocupando porta.
 - **Encerramento garantido:** um `trap` encerra os processos e roda
-  `docker compose down` no Ctrl+C, ou quando back ou front terminam sozinhos.
+  `docker compose down` no Ctrl+C, ou quando algum dos processos termina sozinho.
 - **Ctrl+C direto do terminal:** a tarefa está com `raw = true` no `mise.toml`,
   para o script receber o sinal sem passar pelo mise.
-- **Saída prefixada:** a saída de cada processo aparece com `[back]` ou `[web]`,
+- **Saída prefixada:** a saída de cada processo aparece com `[back]`, `[data]` ou `[web]`,
   mantendo as cores.
 
 ## Como adicionar um novo serviço de back-end
 
-1. Criar `api/<nome>/` com `Cargo.toml`, `src/` e `.gitignore`, usando `api/back` como modelo.
+1. Criar `api/<nome>/` com `Cargo.toml`, `src/` e `.gitignore`, usando `api/back`
+   (simples) ou `api/data_warframe` (com banco, cliente HTTP e testes de
+   integração) como modelo.
 2. Escolher uma porta livre e criar as variáveis dele no `[env]` do `mise.toml`.
 3. Adicionar uma tarefa `<nome>:dev` no `mise.toml` e uma linha
    `start <nome> <cor> api/<nome> "..."` no `scripts/dev.sh`.
 4. Se o front for consumir o serviço, adicionar uma entrada de proxy em
    `app/web/vite.config.ts`.
-5. Se o serviço precisar de infra nova (Redis, fila etc.), adicionar ao
+5. Se o serviço tiver banco, usar um **schema próprio** no Postgres. Se
+   precisar de infra nova (Redis, fila etc.), adicionar ao
    `docker-compose.yml`, com healthcheck.
 6. Adicionar o nome do serviço como escopo de commit no `cog.toml`.
-7. Incluir o serviço nos scripts de `scripts/qa/` (check, tests, audit,
-   coverage) para ele entrar nas pipelines.
+7. Nada a fazer nas pipelines: os scripts de `scripts/qa/` encontram sozinhos
+   toda pasta de `api/` com `Cargo.toml` e rodam check, tests, audit e coverage
+   nela.
 8. Documentar as rotas na seção do serviço neste arquivo.
 
 ## Próximos passos
 
 - Conectar o back ao Postgres (ex.: `sqlx`) com migrações.
 - Modelo de domínio de builds: warframes, armas, mods, arcanes, polaridades.
-- Importar dados reais do jogo no lugar dos dados de exemplo.
+- Back consumir os mods do data_warframe no lugar dos dados de exemplo.
+- data_warframe: warframes, armas, arcanes e imagens.
 - Envio de e-mail pelo back, testado via Mailpit.
 - Build e imagens de produção.

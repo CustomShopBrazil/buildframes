@@ -10,6 +10,7 @@ runs:
   using: composite
   steps:
     # Instala exatamente as versões do mise.toml (Node, Rust, cargo-audit, cargo-llvm-cov...)
+    # O Postgres dos testes sobe pela tarefa infra:db (mesmo docker-compose.yml do dev).
     - uses: jdx/mise-action@v5
 
     - name: Cache do cargo
@@ -19,8 +20,8 @@ runs:
           ~/.cargo/registry/index
           ~/.cargo/registry/cache
           ~/.cargo/git/db
-          api/back/target
-        key: cargo-${{ inputs.cache-key }}-${{ runner.os }}-${{ hashFiles('api/back/Cargo.lock', 'mise.toml') }}
+          api/*/target
+        key: cargo-${{ inputs.cache-key }}-${{ runner.os }}-${{ hashFiles('api/*/Cargo.lock', 'mise.toml') }}
         restore-keys: cargo-${{ inputs.cache-key }}-${{ runner.os }}-
 
     - name: Cache do npm

@@ -2,25 +2,24 @@
 // Sai com código 1 se os testes falharem durante a medição.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { BACK, WEB, c, codeBlock, details, ensureRustComponents, ensureWebDeps, mdTable, run, stripAnsi, tail, title, writeReport } from './lib.mjs'
+import { RUST_SERVICES, WEB, c, codeBlock, details, ensureRustComponents, ensureWebDeps, mdTable, run, stripAnsi, tail, title, writeReport } from './lib.mjs'
 
 const METRICS = ['lines', 'functions', 'branches']
 const LABEL = { lines: 'Linhas', functions: 'Funções', branches: 'Branches' }
 
 /** Resultado: { project, ok, out, totals: {metric: {covered,total,pct}}, files: [{file, totals}] } */
 
-async function backCoverage() {
-  await ensureRustComponents('llvm-tools-preview')
-  title('[back] cargo llvm-cov')
-  const testRun = await run('cargo', ['llvm-cov', '--summary-only'], { cwd: BACK })
-  const r = { project: 'back', ok: testRun.code === 0, out: stripAnsi(testRun.out) }
+async function rustCoverage(service) {
+  title(`[${service.name}] cargo llvm-cov`)
+  const testRun = await run('cargo', ['llvm-cov', '--summary-only'], { cwd: service.dir })
+  const r = { project: service.name, ok: testRun.code === 0, out: stripAnsi(testRun.out) }
   if (!r.ok) return r
   // reaproveita os dados da execução acima, sem rodar os testes de novo
-  const { out } = await run('cargo', ['llvm-cov', 'report', '--json', '--summary-only'], { cwd: BACK, echo: false })
+  const { out } = await run('cargo', ['llvm-cov', 'report', '--json', '--summary-only'], { cwd: service.dir, echo: false })
   const data = JSON.parse(out.slice(out.indexOf('{'))).data[0]
   const conv = (t) => Object.fromEntries(METRICS.map((m) => [m, { covered: t[m].covered, total: t[m].count, pct: t[m].count ? t[m].percent : null }]))
   r.totals = conv(data.totals)
-  r.files = data.files.map((f) => ({ file: f.filename.replace(`${BACK}/`, ''), totals: conv(f.summary) }))
+  r.files = data.files.map((f) => ({ file: f.filename.replace(`${service.dir}/`, ''), totals: conv(f.summary) }))
   return r
 }
 
@@ -39,19 +38,23 @@ async function webCoverage() {
   return r
 }
 
-const results = [await backCoverage(), await webCoverage()]
+await ensureRustComponents('llvm-tools-preview')
+const results = []
+for (const service of RUST_SERVICES) results.push(await rustCoverage(service))
+results.push(await webCoverage())
 
 // ---------- terminal ----------
 const fmt = (t) => (t.pct === null ? '—' : `${t.pct.toFixed(1)}%`)
 const color = (t) => (t.pct === null ? c.dim : t.pct >= 80 ? c.green : t.pct >= 50 ? c.yellow : c.red)
 title('Resumo da cobertura')
-console.log(`  ${'projeto'.padEnd(8)}${METRICS.map((m) => LABEL[m].padEnd(12)).join('')}`)
+const width = Math.max(8, ...results.map((r) => r.project.length + 2))
+console.log(`  ${'projeto'.padEnd(width)}${METRICS.map((m) => LABEL[m].padEnd(12)).join('')}`)
 for (const r of results) {
   if (!r.ok) {
-    console.log(`  ${r.project.padEnd(8)}${c.red('testes falharam — cobertura não medida')}`)
+    console.log(`  ${r.project.padEnd(width)}${c.red('testes falharam — cobertura não medida')}`)
     continue
   }
-  console.log(`  ${r.project.padEnd(8)}${METRICS.map((m) => color(r.totals[m])(fmt(r.totals[m]).padEnd(12))).join('')}`)
+  console.log(`  ${r.project.padEnd(width)}${METRICS.map((m) => color(r.totals[m])(fmt(r.totals[m]).padEnd(12))).join('')}`)
 }
 const failed = results.filter((r) => !r.ok)
 

@@ -16,13 +16,15 @@ nos dois lugares.
 
 ### `mise run check`
 
-Roda `cargo fmt --check` e `cargo clippy --all-targets -D warnings` no back e o
+Roda `cargo fmt --check` e `cargo clippy --all-targets -D warnings` em cada
+serviço Rust e o
 build de produção do front (`tsc -b && vite build`). No fim, mostra quais
 verificações falharam.
 
 ### `mise run tests`
 
-Roda `cargo test` (back) e `vitest run` (front) e, no fim, mostra um resumo
+Roda `cargo test` (em cada serviço Rust) e `vitest run` (front) e, no fim,
+mostra um resumo
 com **os testes que falharam** e o começo da mensagem de erro de cada um:
 
 ```
@@ -39,7 +41,17 @@ Se uma suíte nem compila, ela aparece como "não rodou", com a saída do
 compilador acima.
 
 Para rodar os testes de um projeto só, use as ferramentas direto:
-`cargo test` em `api/back`, ou `npm test` / `npm run test:watch` em `app/web`.
+`cargo test` em `api/<serviço>`, ou `npm test` / `npm run test:watch` em `app/web`.
+
+**Postgres nos testes:** os testes de integração do `api/data_warframe` usam um
+Postgres real, com um banco temporário por teste, criado e apagado pelo
+`#[sqlx::test]`. Por isso `mise run tests` e `mise run test:coverage` sobem o
+Postgres antes, pela tarefa `infra:db`. No CI acontece o mesmo, com o mesmo
+`docker-compose.yml`.
+
+**Serviços Rust:** os scripts encontram sozinhos toda pasta de `api/` com
+`Cargo.toml`. Um serviço novo entra em check, tests, audit e coverage sem
+nenhuma configuração.
 
 ### `mise run audit`
 
@@ -195,6 +207,9 @@ e do `llvm-cov` é mais confiável em Node do que em bash.
 - **Back:** testes no próprio módulo (`#[cfg(test)] mod tests`). Para testar
   rotas, monte o `router()` e chame com `tower::ServiceExt::oneshot`, sem
   precisar subir servidor. Exemplo em `api/back/src/routes.rs`.
+- **Serviços com banco ou HTTP externo:** testes de integração em `tests/`, com
+  `#[sqlx::test]` para o banco e `wiremock` para o serviço externo. Exemplo em
+  `api/data_warframe/tests/` (`common/mod.rs` monta a DE falsa).
 - **Front:** arquivos `*.test.ts(x)` ao lado do código, com Vitest e Testing
   Library. Para simular a API, use `mockFetch` de `src/test/fetch.ts`. Exemplos
   em `src/App.test.tsx` e `src/api.test.ts`.
