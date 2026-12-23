@@ -31,6 +31,8 @@ pub fn router(state: AppState) -> Router {
         .route("/sync", post(sync_now))
         .route("/mods", get(list_mods))
         .route("/mods/{*unique_name}", get(get_mod))
+        .route("/items", get(list_items))
+        .route("/items/{*unique_name}", get(get_item))
         .with_state(state)
 }
 
@@ -137,6 +139,8 @@ struct ModRow {
     augment_for: Option<String>,
     is_riven: bool,
     mod_set: Option<String>,
+    /// URL oficial da imagem (ExportManifest), se houver.
+    image: Option<String>,
     /// Texto por rank, no idioma pedido.
     level_stats: Value,
     /// Efeitos em números (sempre do inglês: chaves de stat estáveis).
@@ -150,7 +154,8 @@ struct ModRow {
 // SQL montado em tempo de compilação (literal): só constantes, valores vão por bind.
 macro_rules! mods_from {
     () => {
-        " FROM mods m LEFT JOIN mod_translations t ON t.unique_name = m.unique_name AND t.locale = $1 "
+        " FROM mods m LEFT JOIN mod_translations t ON t.unique_name = m.unique_name AND t.locale = $1
+           LEFT JOIN images i ON i.unique_name = m.unique_name "
     };
 }
 macro_rules! mod_select {
@@ -159,7 +164,7 @@ macro_rules! mod_select {
             "SELECT m.unique_name, COALESCE(t.name, m.name) AS name,
                COALESCE(t.description, m.description) AS description, m.mod_type, m.compat_name, m.polarity,
                m.rarity, m.base_drain, m.fusion_limit, m.is_exilus, m.is_augment, m.augment_for, m.is_riven,
-               m.mod_set, COALESCE(t.level_stats, m.level_stats) AS level_stats, m.effects, m.updated_at, m.removed_at",
+               m.mod_set, i.url AS image, COALESCE(t.level_stats, m.level_stats) AS level_stats, m.effects, m.updated_at, m.removed_at",
             mods_from!()
         )
     };
@@ -190,7 +195,7 @@ async fn list_mods(
     State(s): State<AppState>,
     Query(p): Query<ListParams>,
 ) -> ApiResult<Json<Value>> {
-    let limit = p.limit.unwrap_or(100).clamp(1, 500);
+    let limit = p.limit.unwrap_or(100).clamp(1, MAX_LIMIT);
     let offset = p.offset.unwrap_or(0).max(0);
     let total: i64 = sqlx::query_scalar(concat!("SELECT count(*)", mods_from!(), list_filters!()))
         .bind(&p.locale)
@@ -219,6 +224,9 @@ async fn list_mods(
     ))
 }
 
+/// Máximo por página (cabem todos os mods ou todos os itens montáveis numa chamada).
+const MAX_LIMIT: i64 = 2000;
+
 #[derive(Deserialize)]
 struct GetParams {
     locale: Option<String>,
@@ -240,6 +248,130 @@ async fn get_mod(
         ApiError(
             StatusCode::NOT_FOUND,
             format!("mod {unique_name} não encontrado"),
+        )
+    })
+}
+
+// ---------- warframes e armas ----------
+
+#[derive(Serialize, sqlx::FromRow)]
+struct ItemRow {
+    unique_name: String,
+    /// `warframe` ou `weapon`.
+    kind: String,
+    category: String,
+    name: String,
+    description: Option<String>,
+    passive: Option<String>,
+    mastery_req: i32,
+    buildable: bool,
+    image: Option<String>,
+    stats: Value,
+    abilities: Value,
+    #[serde(with = "time::serde::rfc3339")]
+    updated_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339::option")]
+    removed_at: Option<OffsetDateTime>,
+}
+
+macro_rules! items_from {
+    () => {
+        " FROM items it LEFT JOIN item_translations t ON t.unique_name = it.unique_name AND t.locale = $1
+           LEFT JOIN images i ON i.unique_name = it.unique_name "
+    };
+}
+macro_rules! item_select {
+    () => {
+        concat!(
+            "SELECT it.unique_name, it.kind, it.category, COALESCE(t.name, it.name) AS name,
+               COALESCE(t.description, it.description) AS description, COALESCE(t.passive, it.passive) AS passive,
+               it.mastery_req, it.buildable, i.url AS image, it.stats,
+               CASE WHEN t.abilities IS NULL OR t.abilities = '[]' THEN it.abilities ELSE t.abilities END AS abilities,
+               it.updated_at, it.removed_at",
+            items_from!()
+        )
+    };
+}
+macro_rules! item_filters {
+    () => {
+        "WHERE ($2::text IS NULL OR it.kind = $2)
+           AND ($3::text IS NULL OR it.category = $3)
+           AND ($4::text IS NULL OR COALESCE(t.name, it.name) ILIKE '%' || $4 || '%')
+           AND ($5::boolean IS NULL OR it.buildable = $5)
+           AND ($6 OR it.removed_at IS NULL)"
+    };
+}
+
+#[derive(Deserialize)]
+struct ItemParams {
+    locale: Option<String>,
+    kind: Option<String>,
+    category: Option<String>,
+    q: Option<String>,
+    /// Padrão `true`: só o que dá para montar build. `all` = sem filtro.
+    buildable: Option<String>,
+    #[serde(default)]
+    include_removed: bool,
+    limit: Option<i64>,
+    offset: Option<i64>,
+}
+
+async fn list_items(
+    State(s): State<AppState>,
+    Query(p): Query<ItemParams>,
+) -> ApiResult<Json<Value>> {
+    let limit = p.limit.unwrap_or(100).clamp(1, MAX_LIMIT);
+    let offset = p.offset.unwrap_or(0).max(0);
+    let buildable = match p.buildable.as_deref() {
+        None | Some("true") => Some(true),
+        Some("false") => Some(false),
+        _ => None,
+    };
+    let total: i64 = sqlx::query_scalar(concat!("SELECT count(*)", items_from!(), item_filters!()))
+        .bind(&p.locale)
+        .bind(&p.kind)
+        .bind(&p.category)
+        .bind(&p.q)
+        .bind(buildable)
+        .bind(p.include_removed)
+        .fetch_one(&s.pool)
+        .await?;
+    let items: Vec<ItemRow> = sqlx::query_as(concat!(
+        item_select!(),
+        item_filters!(),
+        " ORDER BY 4, it.unique_name LIMIT $7 OFFSET $8"
+    ))
+    .bind(&p.locale)
+    .bind(&p.kind)
+    .bind(&p.category)
+    .bind(&p.q)
+    .bind(buildable)
+    .bind(p.include_removed)
+    .bind(limit)
+    .bind(offset)
+    .fetch_all(&s.pool)
+    .await?;
+    Ok(Json(
+        json!({ "total": total, "limit": limit, "offset": offset, "items": items }),
+    ))
+}
+
+/// `GET /items/Lotus/Powersuits/Volt/Volt` (o uniqueName sem a barra inicial).
+async fn get_item(
+    State(s): State<AppState>,
+    Path(unique_name): Path<String>,
+    Query(p): Query<GetParams>,
+) -> ApiResult<Json<ItemRow>> {
+    let unique_name = format!("/{}", unique_name.trim_start_matches('/'));
+    let row: Option<ItemRow> = sqlx::query_as(concat!(item_select!(), "WHERE it.unique_name = $2"))
+        .bind(&p.locale)
+        .bind(&unique_name)
+        .fetch_optional(&s.pool)
+        .await?;
+    row.map(Json).ok_or_else(|| {
+        ApiError(
+            StatusCode::NOT_FOUND,
+            format!("item {unique_name} não encontrado"),
         )
     })
 }

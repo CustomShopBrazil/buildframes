@@ -12,10 +12,20 @@ use wiremock::{
 };
 
 pub fn fixture(locale: &str) -> Value {
-    let text = match locale {
-        "en" => include_str!("../fixtures/ExportUpgrades_en.json"),
-        "pt" => include_str!("../fixtures/ExportUpgrades_pt.json"),
-        _ => panic!("sem fixture para {locale}"),
+    export_fixture("ExportUpgrades", locale)
+}
+
+/// Recorte real de um export da DE (`tests/fixtures/<export>_<locale>.json`).
+pub fn export_fixture(export: &str, locale: &str) -> Value {
+    let text = match (export, locale) {
+        ("ExportUpgrades", "en") => include_str!("../fixtures/ExportUpgrades_en.json"),
+        ("ExportUpgrades", "pt") => include_str!("../fixtures/ExportUpgrades_pt.json"),
+        ("ExportWarframes", "en") => include_str!("../fixtures/ExportWarframes_en.json"),
+        ("ExportWarframes", "pt") => include_str!("../fixtures/ExportWarframes_pt.json"),
+        ("ExportWeapons", "en") => include_str!("../fixtures/ExportWeapons_en.json"),
+        ("ExportWeapons", "pt") => include_str!("../fixtures/ExportWeapons_pt.json"),
+        ("ExportManifest", _) => include_str!("../fixtures/ExportManifest.json"),
+        _ => panic!("sem fixture para {export}_{locale}"),
     };
     serde_json::from_str(text).unwrap()
 }
@@ -42,21 +52,50 @@ impl FakeDe {
         self.server.uri()
     }
 
-    /// Publica `ExportUpgrades_<locale>.json` com o hash e conteúdo dados.
+    /// Publica só `ExportUpgrades_<locale>.json` com o hash e conteúdo dados.
     /// `downloads` = quantas vezes o export deve ser baixado (verificado ao final do teste).
     pub async fn publish(&self, locale: &str, hash: &str, export: &Value, downloads: u64) {
         let file = format!("ExportUpgrades_{locale}.json");
-        let index = format!(
-            "ExportCustoms_{locale}.json!00_outro\r\n{file}!00_{hash}\r\nExportManifest.json!00_m\r\n"
-        );
+        let index = format!("ExportCustoms_{locale}.json!00_outro\r\n{file}!00_{hash}\r\n");
+        self.index(locale, &index).await;
+        self.file(&file, hash, export, downloads).await;
+    }
+
+    /// Publica todos os exports usados (mods, warframes, armas e, no inglês, o manifest de imagens),
+    /// com as fixtures reais. Cada um deve ser baixado `downloads` vezes.
+    pub async fn publish_all(&self, locale: &str, hash: &str, downloads: u64) {
+        let mut index = String::new();
+        for export in ["ExportUpgrades", "ExportWarframes", "ExportWeapons"] {
+            let file = format!("{export}_{locale}.json");
+            index.push_str(&format!("{file}!00_{hash}\r\n"));
+            self.file(&file, hash, &export_fixture(export, locale), downloads)
+                .await;
+        }
+        if locale == "en" {
+            index.push_str(&format!("ExportManifest.json!00_{hash}\r\n"));
+            self.file(
+                "ExportManifest.json",
+                hash,
+                &export_fixture("ExportManifest", ""),
+                downloads,
+            )
+            .await;
+        }
+        self.index(locale, &index).await;
+    }
+
+    async fn index(&self, locale: &str, text: &str) {
         Mock::given(method("GET"))
             .and(path(format!("/PublicExport/index_{locale}.txt.lzma")))
-            .respond_with(ResponseTemplate::new(200).set_body_bytes(lzma(&index)))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(lzma(text)))
             .mount(&self.server)
             .await;
+    }
+
+    async fn file(&self, file: &str, hash: &str, body: &Value, downloads: u64) {
         Mock::given(method("GET"))
             .and(path(format!("/PublicExport/Manifest/{file}!00_{hash}")))
-            .respond_with(ResponseTemplate::new(200).set_body_json(export))
+            .respond_with(ResponseTemplate::new(200).set_body_json(body))
             .expect(downloads)
             .mount(&self.server)
             .await;

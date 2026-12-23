@@ -6,7 +6,9 @@ converter os efeitos em números e guardar tudo no Postgres. Os outros serviços
 (como o `api/back`) leem esses dados **pela API HTTP dele**, nunca direto do
 banco.
 
-Hoje ele sincroniza os **mods** (`ExportUpgrades`), em inglês e português.
+Hoje ele sincroniza, em inglês e português, os **mods** (`ExportUpgrades`), os
+**warframes** (`ExportWarframes`) e as **armas** (`ExportWeapons`), além das
+**imagens** (`ExportManifest`).
 
 ## Fontes (somente oficiais)
 
@@ -43,8 +45,11 @@ flowchart LR
 
 1. **Índice:** para cada idioma (`en` primeiro, que é o idioma base), baixa o
    índice e descompacta o LZMA.
-2. **Hash:** compara o hash do `ExportUpgrades` com o último salvo em
-   `export_files`. Sem mudança, nada é baixado. Uma sincronização sem
+2. **Hash:** compara o hash de cada export com o último salvo em
+   `export_files`. Sem mudança, nada é baixado. A exceção é quando o parser
+   melhorou: cada export guarda a `PARSER_VERSION` (`src/db.rs`) que o
+   processou, e uma versão nova reprocessa tudo na próxima sincronização, mesmo
+   sem update da DE. Uma sincronização sem
    novidades leva ~0,5 s e baixa só o índice.
 3. **Export:** baixa o arquivo, com 3 tentativas e espera crescente entre elas.
    Se o JSON vier com caracteres de controle crus (já aconteceu na DE), eles são
@@ -124,8 +129,8 @@ Em todo efeito:
 - **Chaves de stat:** em `snake_case` e sempre a partir do **inglês**
   (`critical_chance`, `status_duration`...), para ficarem estáveis entre idiomas.
 
-**Cobertura atual** (dados reais de dezembro/2026, 1.838 efeitos): 1.048 `stat`
-(57%), 52 `triggered` e 738 `text`. Todos os 1.838 têm os números por rank.
+**Cobertura atual** (dados reais de dezembro/2026, 1.838 efeitos): 1.072 `stat`
+(58%), 52 `triggered` e 714 `text`. Todos os 1.838 têm os números por rank.
 Novos padrões podem ser reconhecidos em `src/parse/stats.rs`, sem mudar o
 formato da API: um efeito `text` só ganha campos.
 
@@ -150,7 +155,7 @@ Filtros de `GET /mods`:
 | `compat` | `compat=Rifle` | Compatibilidade (`compatName`) |
 | `locale` | `locale=pt` | Idioma do nome, da descrição e de `level_stats` |
 | `include_removed` | `include_removed=true` | Inclui mods que saíram do jogo |
-| `limit`, `offset` | `limit=50&offset=100` | Paginação (padrão 100, máximo 500) |
+| `limit`, `offset` | `limit=50&offset=100` | Paginação (padrão 100, máximo 2000) |
 
 Resposta:
 
@@ -173,6 +178,40 @@ Com `locale=pt`, **`level_stats` vem traduzido**, para exibir, e **`effects`
 continua do inglês**, com as chaves e os números para calcular. A DE mantém o
 nome da maioria dos mods em inglês mesmo no export `pt`.
 
+### Warframes e armas: `GET /items`
+
+| Parâmetro | Exemplo | Efeito |
+|---|---|---|
+| `kind` | `kind=weapon` | `warframe` ou `weapon` |
+| `category` | `category=primary` | `warframe`, `primary`, `secondary`, `melee`; os não montáveis são `archwing`, `necramech`, `archgun`, `archmelee`, `companion` e `other` |
+| `q` | `q=volt` | Nome contém |
+| `buildable` | `buildable=all` | Padrão `true`: só o que dá para montar build. `false` traz os não montáveis, e `all` traz tudo |
+| `locale`, `include_removed`, `limit`, `offset` | | Iguais aos de `/mods` |
+
+`GET /items/{unique_name}` devolve um item. Cada item tem `unique_name`, `kind`,
+`category`, `name`, `description`, `passive`, `mastery_req`, `buildable`,
+`image`, `stats` e `abilities`.
+
+- **Warframe:** `stats` traz `health`, `shield_capacity`, `armor`, `energy_max`
+  e `sprint_speed`. As habilidades vêm no idioma pedido.
+- **Arma:** `stats` traz:
+  - `total_damage` e `damage` (dano por tipo: `impact`, `puncture`, `slash`,
+    `heat`...);
+  - `critical_chance`, `critical_multiplier` e `status_chance`;
+  - `fire_rate`, `multishot`, `magazine_size` e `reload_time`;
+  - `range`, `combo_duration` e os demais atributos de corpo a corpo;
+  - `disposition` (disposição de riven), `trigger`, `noise` e `max_rank` (30 ou
+    40);
+  - `weapon_class`: `rifle`, `shotgun`, `bow`, `sniper`, `pistol` ou `melee`.
+- **Classe da arma:** a DE não publica a classe. Ela é deduzida pelo caminho
+  (`/Shotgun/`, `Bow`, `Sniper`), por multishot ≥ 4 (escopetas) e pela arma
+  base da variante (`Kuva Hek` herda do `Hek`). É ela que diz quais mods servem.
+- **Montável:** peças de kitgun e de zaw, armas de Archwing, de companions e
+  itens especiais ficam com `buildable = false`.
+
+Mods e itens trazem `image`, a URL oficial
+(`https://content.warframe.com/PublicExport/<textureLocation>`).
+
 ## Banco de dados
 
 Schema próprio, **`warframe`**, no Postgres. Só o `data_warframe` escreve nele.
@@ -186,6 +225,9 @@ A conexão usa `search_path=warframe`, e o schema e as migrações
 | `mods` | Mods normalizados (inglês), com `effects`, `level_stats` e `raw` |
 | `mod_translations` | Nome, descrição, `level_stats` e `effects` por idioma |
 | `mod_sets` | Sets de mods (ex.: Vigilante), com o efeito por número de peças |
+| `items` | Warframes e armas normalizados (inglês), com `stats`, `abilities` e `raw` |
+| `item_translations` | Nome, descrição, passiva e habilidades por idioma |
+| `images` | URL oficial da imagem por `uniqueName` (do `ExportManifest`, ~20 mil) |
 | `sync_runs` | Histórico de sincronizações |
 
 ## Como rodar
@@ -220,8 +262,6 @@ pela tarefa `infra:db`, e o CI faz o mesmo.
 
 ## Próximos passos
 
-- `api/back` consumir `GET /mods` (`DATA_WARFRAME_URL`).
-- Novos exports: `ExportWarframes`, `ExportWeapons`, `ExportRelicArcane`
-  (arcanes).
-- Imagens a partir do `ExportManifest`.
-- Reconhecer mais padrões de efeito (hoje 43% ficam como `text`).
+- Arcanes (`ExportRelicArcane`) e companions (`ExportSentinels`).
+- Armas modulares montadas (kitgun, zaw) a partir das peças.
+- Reconhecer mais padrões de efeito (hoje 39% ficam como `text`).

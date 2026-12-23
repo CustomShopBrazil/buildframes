@@ -78,13 +78,13 @@ requisições `/api/*`.
 |---|---|---|---|---|
 | `API_PORT` | Não | `8080` | Não | `src/main.rs` |
 | `RUST_LOG` | Não | `info` | Não | `src/main.rs` |
-| `DATABASE_URL` | Sim\* | — | **Sim** | ainda não usada |
+| `DATABASE_URL` | **Sim** | — | **Sim** | `src/config.rs` |
+| `DATA_WARFRAME_URL` | Não | `http://localhost:8081` | Não | `src/config.rs` |
 | `SMTP_HOST` | Sim\* | — | Não | ainda não usada |
 | `SMTP_PORT` | Sim\* | — | Não | ainda não usada |
-| `DATA_WARFRAME_URL` | Sim\* | — | Não | ainda não usada |
 
-\* Ainda não são lidas pelo código. Passam a ser obrigatórias quando o back se
-conectar ao banco, enviar e-mails e consumir os dados do jogo.
+\* Ainda não são lidas pelo código. Passam a ser obrigatórias quando o back
+enviar e-mails.
 
 ### `API_PORT`
 
@@ -107,6 +107,8 @@ Filtro de logs do back, na sintaxe do
 URL de conexão com o Postgres, no formato
 `postgres://USUARIO:SENHA@HOST:PORTA/BANCO`.
 
+- O back usa o schema **`app`** (tabela `builds`), criado ao subir com as
+  migrações de `api/back/migrations/`.
 - Em dev aponta para o Postgres do `docker-compose.yml`.
 - Em produção, para o banco gerenciado ou o servidor de banco. **Contém a senha:
   tratar como secret.** Se o provedor exigir TLS, acrescente `?sslmode=require`.

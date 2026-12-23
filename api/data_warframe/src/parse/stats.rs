@@ -66,6 +66,10 @@ pub struct Effect {
     /// Condição extra (`when Aiming` → `aiming`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub condition: Option<String>,
+    /// Observação entre parênteses no fim (`x{1} for Bows`, `Use with Caution`);
+    /// o valor principal vale no caso geral.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
     /// A DE marca com `<LOWER_IS_BETTER>` valores em que menor é melhor (ex.: cooldown).
     #[serde(skip_serializing_if = "std::ops::Not::not", default)]
     pub lower_is_better: bool,
@@ -83,7 +87,7 @@ static SPACES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[ \t]+").unwrap()
 const STAT_NAME: &str = r"[A-Za-z][A-Za-z '\-/]*?";
 static STAT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!(
-        r"^(?P<sign>[+-]?)\{{(?P<val>\d+)\}}(?P<unit>%|s|m|x)? (?:to )?(?P<stat>{STAT_NAME})(?: when (?P<cond>[A-Za-z ]+?))?\.?$"
+        r"^(?P<sign>[+-]?)\{{(?P<val>\d+)\}}(?P<unit>%|s|m|x)? (?:to )?(?P<stat>{STAT_NAME})(?: when (?P<cond>[A-Za-z ]+?))?(?: \((?P<note>[^()]+)\))?\.?$"
     ))
     .unwrap()
 });
@@ -199,6 +203,7 @@ fn effect(lines: Vec<Line>) -> Effect {
         damage_types: first.damage_types.clone(),
         trigger: None,
         condition: None,
+        note: None,
         lower_is_better: first.lower_is_better,
         ranks: None,
     };
@@ -210,8 +215,11 @@ fn effect(lines: Vec<Line>) -> Effect {
     let (caps, kind) = if let Some(c) = TRIGGERED.captures(&template) {
         (c, EffectKind::Triggered)
     } else if let Some(c) = STAT.captures(&template) {
-        // um stat simples tem um único número
-        if first.values.len() != 1 {
+        // um stat simples tem um único número (mais os da observação, se houver)
+        let in_note = c
+            .name("note")
+            .map_or(0, |n| n.as_str().matches('{').count());
+        if first.values.len() != 1 + in_note {
             return e;
         }
         (c, EffectKind::Stat)
@@ -241,6 +249,7 @@ fn effect(lines: Vec<Line>) -> Effect {
     e.unit = Some(unit(caps.name("unit")));
     e.trigger = caps.name("trigger").map(|m| snake(m.as_str()));
     e.condition = caps.name("cond").map(|m| snake(m.as_str()));
+    e.note = caps.name("note").map(|m| m.as_str().to_string());
     e
 }
 
@@ -313,6 +322,18 @@ mod tests {
             (e.stat.as_deref(), e.unit),
             (Some("hacking"), Some(Unit::Seconds))
         );
+    }
+
+    #[test]
+    fn stat_com_observacao_entre_parenteses() {
+        let e = &parse_level_stats(&[
+            vec!["+15% Fire Rate (x2 for Bows)".into()],
+            vec!["+60% Fire Rate (x2 for Bows)".into()],
+        ])[0];
+        assert_eq!(e.kind, EffectKind::Stat);
+        assert_eq!(e.stat.as_deref(), Some("fire_rate"));
+        assert_eq!(e.note.as_deref(), Some("x{1} for Bows"));
+        assert_eq!(e.ranks.as_ref().unwrap()[1].value, 60.0);
     }
 
     #[test]

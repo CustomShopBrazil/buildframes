@@ -1,0 +1,36 @@
+{
+ "Manifest": [
+  {
+   "uniqueName": "/Lotus/Powersuits/Excalibur/Excalibur",
+   "textureLocation": "/Lotus/Interface/Icons/StoreIcons/Warframes/Excalibur.png!00_rogoG1Uk9x46s7X-HwTx1A"
+  },
+  {
+   "uniqueName": "/Lotus/Powersuits/Volt/Volt",
+   "textureLocation": "/Lotus/Interface/Icons/StoreIcons/Warframes/Volt.png!00_NFbM6393XHXjHpCIDm0Qyw"
+  },
+  {
+   "uniqueName": "/Lotus/Upgrades/Mods/Rifle/WeaponDamageAmountMod",
+   "textureLocation": "/Lotus/Interface/Cards/Images/Rifle/RifleDamageAmountMod.jpg!00_LB-rq5f9lY6XmLf0UNvZUg"
+  },
+  {
+   "uniqueName": "/Lotus/Weapons/Infested/Pistols/InfKitGun/Barrels/InfBarrelBeam/InfModularBarrelBeamPart",
+   "textureLocation": "/Lotus/Interface/Icons/StoreIcons/Weapons/ModularWeapons/InfModular/InfBarrelBeam.png!00_AHOuGrzLfEBaWc8cX7Vtlg"
+  },
+  {
+   "uniqueName": "/Lotus/Weapons/Tenno/Melee/LongSword/LongSword",
+   "textureLocation": "/Lotus/Interface/Icons/StoreIcons/Weapons/MeleeWeapons/Weapons/Skana.png!00_bmOTwJx1ub-wL0Y+L9JzqA"
+  },
+  {
+   "uniqueName": "/Lotus/Weapons/Tenno/Pistol/HeavyPistol",
+   "textureLocation": "/Lotus/Interface/Icons/StoreIcons/Weapons/SecondaryWeapons/Weapons/Lex.png!00_l7uQLoXyqpwGe3Wg8CbN5g"
+  },
+  {
+   "uniqueName": "/Lotus/Weapons/Tenno/Rifle/Rifle",
+   "textureLocation": "/Lotus/Interface/Icons/StoreIcons/Weapons/PrimaryWeapons/Weapons/Braton.png!00_aLP996vHJrrQMBUOfWV4dA"
+  },
+  {
+   "uniqueName": "/Lotus/Weapons/Tenno/Shotgun/QuadShotgun",
+   "textureLocation": "/Lotus/Interface/Icons/StoreIcons/Weapons/PrimaryWeapons/Weapons/Hek.png!00_IyNMZLrLYJub+eCvoxh0ag"
+  }
+ ]
+}

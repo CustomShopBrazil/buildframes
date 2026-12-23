@@ -2,6 +2,11 @@
 
 Sistema para montar, guardar e comparar builds de **Warframe**.
 
+O site lista todos os warframes e armas do jogo, com dados oficiais da DE. Em
+cada item dá para montar uma build como no jogo: aura, exilus, 8 slots,
+polaridades (Forma), rank dos mods, capacidade e atributos finais calculados na
+hora. As builds ficam salvas no Postgres.
+
 - **Front-end:** React + TypeScript + Vite (`app/web`), roda localmente com `npm`
 - **Back-end:** Rust + Axum (`api/back`), roda localmente com `cargo`
 - **Dados do jogo:** microsserviço Rust (`api/data_warframe`) que sincroniza os
@@ -28,8 +33,9 @@ mise run dev    # sobe a infra e roda back, data_warframe e front
 
 | Serviço | Endereço |
 |---|---|
-| Front | http://localhost:5173 |
+| Site | http://localhost:5173 |
 | API | http://localhost:8080/api/health |
+| data_warframe | http://localhost:8081/health |
 | Mailpit (e-mails capturados) | http://localhost:8025 |
 | Mailpit SMTP | `localhost:1025` |
 | Postgres | `postgres://buildsframe:buildsframe@localhost:5432/buildsframe` |

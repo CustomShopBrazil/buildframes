@@ -1,0 +1,84 @@
+{
+ "ExportWarframes": [
+  {
+   "uniqueName": "/Lotus/Powersuits/Volt/Volt",
+   "name": "Volt",
+   "parentName": "/Lotus/Powersuits/Volt/VoltBaseSuit",
+   "description": "Electricity flows through Volt. His attacks deal high damage. Enemies will be shocked.",
+   "health": 270,
+   "shield": 455,
+   "armor": 105,
+   "stamina": 3,
+   "power": 100,
+   "codexSecret": false,
+   "masteryReq": 0,
+   "sprintSpeed": 1,
+   "passiveDescription": "Grounded movement generates an electrical charge building up |DAMAGE| Damage per meter that is unleashed with the next attack.",
+   "abilities": [
+    {
+     "abilityUniqueName": "/Lotus/Powersuits/Volt/Abilities/ShockAbility",
+     "abilityName": "Shock",
+     "description": "Launch a voltaic projectile that stuns and damages its target. A chain of electricity extends from the target to shock nearby enemies."
+    },
+    {
+     "abilityUniqueName": "/Lotus/Powersuits/Volt/Abilities/SpeedAbility",
+     "abilityName": "Speed",
+     "description": "Embody an electric current. Volt and his allies receive a brief movement speed boost and a reload speed buff."
+    },
+    {
+     "abilityUniqueName": "/Lotus/Powersuits/Volt/Abilities/ShieldAbility",
+     "abilityName": "Electric Shield",
+     "description": "Volt deploys an electric shield that blocks enemy fire and adds <DT_ELECTRICITY_COLOR>Electricity Damage to projectiles.\r\n \r\nHOLD to equip the shield for mobile cover."
+    },
+    {
+     "abilityUniqueName": "/Lotus/Powersuits/Volt/Abilities/OverLoadAbility",
+     "abilityName": "Discharge",
+     "description": "Volt discharges the electricity that courses through him. The shockwave paralyzes and damages nearby enemies. Enemies on the edge of the shockwave are stunned."
+    }
+   ],
+   "productCategory": "Suits"
+  },
+  {
+   "uniqueName": "/Lotus/Powersuits/Excalibur/Excalibur",
+   "name": "Excalibur",
+   "parentName": "/Lotus/Powersuits/Excalibur/ExcaliburBaseSuit",
+   "description": "Excalibur epitomizes the warrior spirit. His master swordsmanship deals high damage. He is the embodiment of martial excellence.",
+   "health": 270,
+   "shield": 270,
+   "armor": 240,
+   "stamina": 3,
+   "power": 100,
+   "codexSecret": false,
+   "masteryReq": 0,
+   "longDescription": "The Sentients had won. They had turned our weapons, our technology, against us. The more advanced we became, the greater our losses. The war was over unless we found a new way. In our desperation we turned to the Void. The blinding night, the hellspace where our science and reason failed.\r\n\r\nWe took the twisted few that had returned from that place. We built a frame around them, a conduit of their affliction. Gave them the weapons of the old ways. Gun and blade. A new warrior, a new code was born. These rejects, these Tenno, became our saviors. Warrior-Gods cast in steel and fury striking our enemies in a way they could never comprehend.\r\n\r\nExcalibur was the first.\r\n\r\n-Orokin 'Warframe' Archives",
+   "sprintSpeed": 1,
+   "passiveDescription": "Excalibur deals |DAMAGE|% increased damage and attacks |SPEED|% faster when wielding swords.",
+   "exalted": [
+    "/Lotus/Powersuits/Excalibur/DoomSword"
+   ],
+   "abilities": [
+    {
+     "abilityUniqueName": "/Lotus/Powersuits/Excalibur/Abilities/SlashDashNewAbility",
+     "abilityName": "Slash Dash",
+     "description": "Slash and dash through enemies alongside a radial specter. The powerful Exalted Blade’s slashes inflict <DT_SLASH_COLOR>Slash Status."
+    },
+    {
+     "abilityUniqueName": "/Lotus/Powersuits/Excalibur/Abilities/RadialBlindAbility",
+     "abilityName": "Radial Blind",
+     "description": "Emit a bright flash of light, blinding all nearby enemies."
+    },
+    {
+     "abilityUniqueName": "/Lotus/Powersuits/Excalibur/Abilities/RadialJavelinAbility",
+     "abilityName": "Radial Javelin",
+     "description": "Radial javelins impale nearby enemies, inflicting <DT_SLASH_COLOR>Slash Status."
+    },
+    {
+     "abilityUniqueName": "/Lotus/Powersuits/Excalibur/Abilities/SwordOfDoomAbility",
+     "abilityName": "Exalted Blade",
+     "description": "Summon a sword of pure light and immense power."
+    }
+   ],
+   "productCategory": "Suits"
+  }
+ ]
+}

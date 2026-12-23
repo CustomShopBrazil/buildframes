@@ -1,0 +1,112 @@
+//! Catálogo do jogo (warframes, armas e mods), lido do data_warframe por HTTP.
+//!
+//! O back não acessa o schema `warframe`: pede ao data_warframe e guarda uma cópia
+//! em memória por alguns minutos (os dados mudam só quando a DE publica update).
+
+use std::{
+    collections::HashMap,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+use serde::Deserialize;
+use serde_json::Value;
+use tokio::sync::Mutex;
+
+/// Tempo que a cópia em memória vale.
+const TTL: Duration = Duration::from_secs(10 * 60);
+/// Cabe o catálogo inteiro numa página (máximo do data_warframe).
+const PAGE: usize = 2000;
+
+#[derive(Debug)]
+pub enum CatalogError {
+    Unavailable(String),
+}
+
+impl std::fmt::Display for CatalogError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Unavailable(e) => write!(f, "data_warframe indisponível: {e}"),
+        }
+    }
+}
+
+/// Fotografia do catálogo num idioma.
+#[derive(Debug, Default)]
+pub struct Snapshot {
+    /// Warframes e armas montáveis.
+    pub items: Vec<Value>,
+    pub mods: Vec<Value>,
+}
+
+impl Snapshot {
+    pub fn item(&self, unique_name: &str) -> Option<&Value> {
+        self.items
+            .iter()
+            .find(|i| i["unique_name"].as_str() == Some(unique_name))
+    }
+}
+
+#[derive(Deserialize)]
+struct Page {
+    items: Vec<Value>,
+}
+
+pub struct Catalog {
+    http: reqwest::Client,
+    base: String,
+    cache: Mutex<HashMap<String, (Instant, Arc<Snapshot>)>>,
+}
+
+impl Catalog {
+    pub fn new(base: &str) -> Self {
+        Self {
+            http: reqwest::Client::builder()
+                .timeout(Duration::from_secs(30))
+                .build()
+                .expect("cliente HTTP"),
+            base: base.trim_end_matches('/').to_string(),
+            cache: Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// Catálogo no idioma pedido (`en`, `pt`...), da memória ou do data_warframe.
+    pub async fn snapshot(&self, locale: &str) -> Result<Arc<Snapshot>, CatalogError> {
+        let mut cache = self.cache.lock().await;
+        if let Some((at, snap)) = cache.get(locale)
+            && at.elapsed() < TTL
+        {
+            return Ok(snap.clone());
+        }
+        let (items, mods) =
+            tokio::try_join!(self.page("items", locale), self.page("mods", locale))?;
+        let snap = Arc::new(Snapshot { items, mods });
+        // vazio = data_warframe ainda sincronizando pela primeira vez: tenta de novo na próxima
+        if !snap.items.is_empty() {
+            cache.insert(locale.to_string(), (Instant::now(), snap.clone()));
+        }
+        Ok(snap)
+    }
+
+    async fn page(&self, path: &str, locale: &str) -> Result<Vec<Value>, CatalogError> {
+        // locale vem do próprio código/rotas (en, pt...): só letras
+        let locale: String = locale
+            .chars()
+            .filter(char::is_ascii_alphabetic)
+            .take(5)
+            .collect();
+        let url = format!("{}/{path}?locale={locale}&limit={PAGE}", self.base);
+        let res = self
+            .http
+            .get(&url)
+            .send()
+            .await
+            .and_then(|r| r.error_for_status())
+            .map_err(|e| CatalogError::Unavailable(e.to_string()))?;
+        let page: Page = res
+            .json()
+            .await
+            .map_err(|e| CatalogError::Unavailable(e.to_string()))?;
+        Ok(page.items)
+    }
+}

@@ -1,53 +1,39 @@
-import { useEffect, useState } from 'react'
-import { api, type Health, type Warframe } from './api'
+import { NavLink, Route, Routes } from 'react-router'
+import { Logo } from './components/Icons'
+import Arsenal from './pages/Arsenal'
+import BuildEditor from './pages/BuildEditor'
+import Builds from './pages/Builds'
+import ItemPage from './pages/ItemPage'
 
 export default function App() {
-  const [health, setHealth] = useState<Health | null>(null)
-  const [warframes, setWarframes] = useState<Warframe[]>([])
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    Promise.all([api.health(), api.warframes()])
-      .then(([h, w]) => {
-        setHealth(h)
-        setWarframes(w)
-      })
-      .catch((e: Error) => setError(e.message))
-  }, [])
-
   return (
-    <main>
-      <header>
-        <h1>BuildsFrame</h1>
-        <span className={`badge ${health ? 'ok' : error ? 'err' : ''}`}>
-          API: {health ? `${health.status} v${health.version}` : error ? 'offline' : '...'}
-        </span>
+    <div className="shell">
+      <header className="topbar">
+        <NavLink to="/" className="brand" aria-label="BuildsFrame">
+          <Logo />
+          <div>
+            BUILDS<span>FRAME</span>
+          </div>
+        </NavLink>
+        <nav className="nav">
+          <NavLink to="/" end>
+            Arsenal
+          </NavLink>
+          <NavLink to="/builds">Minhas builds</NavLink>
+        </nav>
+        <div className="spacer" />
+        <span className="source">Dados oficiais da Digital Extremes</span>
       </header>
-
-      {error && <p className="error">Erro ao falar com a API: {error}</p>}
-
-      <table>
-        <thead>
-          <tr>
-            <th>Warframe</th>
-            <th>Health</th>
-            <th>Shield</th>
-            <th>Armor</th>
-            <th>Energy</th>
-          </tr>
-        </thead>
-        <tbody>
-          {warframes.map((w) => (
-            <tr key={w.name}>
-              <td>{w.name}</td>
-              <td>{w.health}</td>
-              <td>{w.shield}</td>
-              <td>{w.armor}</td>
-              <td>{w.energy}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </main>
+      <main>
+        <Routes>
+          <Route path="/" element={<Arsenal />} />
+          <Route path="/item" element={<ItemPage />} />
+          <Route path="/build/new" element={<BuildEditor />} />
+          <Route path="/build/:id" element={<BuildEditor />} />
+          <Route path="/builds" element={<Builds />} />
+          <Route path="*" element={<div className="panel empty">Página não encontrada.</div>} />
+        </Routes>
+      </main>
+    </div>
   )
 }
