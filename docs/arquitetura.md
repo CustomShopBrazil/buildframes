@@ -40,9 +40,12 @@ O **data_warframe** busca os dados oficiais do jogo na DE e os guarda no
 schema `warframe` do Postgres. Os outros serviços leem esses dados **pela API
 HTTP dele**, nunca direto do banco: cada serviço é dono dos próprios dados.
 
-> O back ainda não usa o Postgres, o Mailpit nem o data_warframe. As variáveis
-> `DATABASE_URL`, `SMTP_HOST`, `SMTP_PORT` e `DATA_WARFRAME_URL` já estão prontas
-> para quando usar.
+O **back** lê o catálogo (warframes, armas e mods) do data_warframe por HTTP,
+decide quais mods cabem em cada item e guarda as builds no schema `app` do
+Postgres.
+
+> O back ainda não usa o Mailpit. As variáveis `SMTP_HOST` e `SMTP_PORT` já estão
+> prontas para quando usar.
 
 ## Organização das pastas
 
@@ -95,24 +98,63 @@ o seu `.gitignore`.
 
 ### Front-end — `app/web`
 
-- **Stack:** React 19, TypeScript, Vite.
-- `src/api.ts` concentra as chamadas HTTP e os tipos das respostas. Os
-  componentes não usam `fetch` diretamente.
+- **Stack:** React 19, TypeScript, Vite, React Router, fontes Rajdhani e Inter
+  (`@fontsource`, sem CDN).
+- **Telas:**
+
+  | Rota | Tela |
+  |---|---|
+  | `/` | Arsenal: warframes, primárias, secundárias e corpo a corpo, com busca |
+  | `/item?u=<uniqueName>` | Item: imagem, atributos base, dano por tipo ou habilidades, e as builds dele |
+  | `/build/new?u=<uniqueName>` e `/build/:id` | Editor de builds |
+  | `/builds` | Builds salvas |
+
+- **Editor:** slots de aura, exilus e 8 slots normais, como no jogo. Mostra a
+  capacidade (rank 30 ou 40, Orokin Reactor/Catalyst x2, aura somando) e o dreno
+  de cada mod, que muda com a polaridade do slot (Forma). Permite rank por mod, e
+  os mods podem ser escolhidos com clique ou arrastados. Os atributos finais são
+  recalculados na hora.
+- `src/lib/calc.ts`: as regras do editor (slots, dreno, capacidade, atributos,
+  combinação de elementos), em funções puras e testadas.
+- `src/api.ts` concentra as chamadas HTTP, e `src/types.ts` os tipos das
+  respostas. Os componentes não usam `fetch` diretamente.
+- **Visual:** inspirado nas telas do jogo, em `src/index.css`. Ocupa a largura
+  inteira, com o personagem (imagem, nome, atributos) à esquerda e os slots e o
+  inventário de mods à direita. O tema é escuro com detalhes dourados.
+  - **Cards de mod:** seguem o formato do jogo. A arte oficial vem do
+    `ExportManifest`, a moldura tem a cor da raridade, o dreno e a polaridade
+    ficam no canto, e o rank e o tipo vão embaixo.
+  - **Ícones de polaridade:** a DE não publica esses ícones no PublicExport, então
+    o site usa glifos próprios que imitam o formato dos do jogo
+    (`src/components/Icons.tsx`). Para usar os oficiais, ver
+    `app/web/public/polarities/README.md`.
 - `vite.config.ts` define o proxy `/api` → `API_PROXY_TARGET`
   (padrão `http://localhost:8080`).
 
 ### Back-end — `api/back`
 
 - **Stack:** Rust (edição 2024), Axum, Tokio, tower-http (CORS e trace),
-  tracing.
-- `src/main.rs`: inicializa logs, middlewares e o servidor (porta em `API_PORT`,
-  padrão `8080`).
-- `src/routes.rs`: rotas, todas sob o prefixo `/api`.
+  tracing, `reqwest` (data_warframe), `sqlx` (Postgres, schema `app`).
+- `src/catalog.rs`: busca warframes, armas e mods no data_warframe e guarda uma
+  cópia em memória por 10 minutos, por idioma.
+- `src/compat.rs`: decide quais mods cabem em cada item. Usa o tipo do mod, o
+  `compatName` (Rifle, Shotgun, Volt...) e a classe da arma, e tira variantes
+  duplicadas (iniciante, PvP etc.).
+- `src/routes.rs`: rotas, todas sob o prefixo `/api`. `migrations/` contém a
+  tabela `builds`.
 
 | Método | Rota | Descrição |
 |---|---|---|
 | GET | `/api/health` | Status e versão da API |
-| GET | `/api/warframes` | Lista de warframes (dados de exemplo, fixos no código) |
+| GET | `/api/arsenal?category=` | Warframes e armas montáveis (lista leve) |
+| GET | `/api/items/{unique_name}` | Um warframe ou arma, com atributos e habilidades |
+| GET | `/api/mods?for=<unique_name>` | Mods que cabem no item |
+| GET | `/api/builds?item=` | Builds salvas (opcional: só de um item) |
+| POST | `/api/builds` | Cria uma build (`name`, `item_unique_name`, `data`) |
+| GET, PUT, DELETE | `/api/builds/{id}` | Abre, atualiza ou exclui uma build |
+
+Todas as rotas do catálogo aceitam `locale` (padrão `pt`). Se o data_warframe
+estiver fora do ar, respondem `502`.
 
 Logs controlados por `RUST_LOG` (padrão no `mise.toml`: `info,buildsframe_api=debug,data_warframe=debug`).
 
@@ -120,8 +162,9 @@ Logs controlados por `RUST_LOG` (padrão no `mise.toml`: `info,buildsframe_api=d
 
 - **Stack:** Rust, Axum, Tokio, `reqwest` (download), `lzma-rs` (índice), `sqlx`
   (Postgres, com migrações).
-- **Fontes:** só os endpoints oficiais da DE (PublicExport). Hoje sincroniza os
-  mods (`ExportUpgrades`) em `en` e `pt`.
+- **Fontes:** só os endpoints oficiais da DE (PublicExport). Sincroniza os mods
+  (`ExportUpgrades`), os warframes (`ExportWarframes`) e as armas
+  (`ExportWeapons`) em `en` e `pt`, além das imagens (`ExportManifest`).
 - **Sincronização:** ao subir e a cada `DATA_WF_SYNC_INTERVAL` (3h). Só baixa um
   export quando o hash dele muda no índice.
 - **Efeitos em números:** cada efeito vira um modelo (`+{0}% Damage`) com os
@@ -133,6 +176,8 @@ Logs controlados por `RUST_LOG` (padrão no `mise.toml`: `info,buildsframe_api=d
 | GET | `/health` | Status e versão |
 | GET | `/mods` | Lista de mods com filtros (`q`, `type`, `compat`, `locale`...) |
 | GET | `/mods/{unique_name}` | Um mod |
+| GET | `/items` | Warframes e armas (`kind`, `category`, `q`, `buildable`, `locale`...) |
+| GET | `/items/{unique_name}` | Um warframe ou arma |
 | GET | `/sync/status` | Última sincronização e hashes |
 | POST | `/sync` | Sincroniza agora |
 
@@ -228,9 +273,9 @@ Detalhes do `scripts/dev.sh`:
 
 ## Próximos passos
 
-- Conectar o back ao Postgres (ex.: `sqlx`) com migrações.
-- Modelo de domínio de builds: warframes, armas, mods, arcanes, polaridades.
-- Back consumir os mods do data_warframe no lugar dos dados de exemplo.
-- data_warframe: warframes, armas, arcanes e imagens.
+- Contas de usuário: hoje as builds são públicas, sem dono.
+- Arcanes, stance (corpo a corpo), Archon Shards e companions no editor.
+- Cálculo mais completo: efeitos condicionais, bônus de sets e dano contra
+  facções.
 - Envio de e-mail pelo back, testado via Mailpit.
 - Build e imagens de produção.
