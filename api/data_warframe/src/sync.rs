@@ -1,13 +1,16 @@
 //! Sincronização: compara hashes do índice da DE e só baixa/processa o que mudou.
 
+use std::collections::HashSet;
+
 use serde::Serialize;
 use serde_json::{Value, json};
-use sqlx::PgPool;
+use sqlx::{PgPool, Postgres, Transaction};
 
 use crate::{
     db,
-    de::{DeClient, DeError},
+    de::{DeClient, DeError, IndexEntry},
     parse::{
+        items::{self, KIND_WARFRAME, KIND_WEAPON},
         mods::{Mod, ModSet, UpgradesExport},
         stats::EffectKind,
     },
@@ -15,6 +18,14 @@ use crate::{
 
 pub const BASE_LOCALE: &str = "en";
 const UPGRADES: &str = "ExportUpgrades";
+const WARFRAMES: &str = "ExportWarframes";
+const WEAPONS: &str = "ExportWeapons";
+const MANIFEST: &str = "ExportManifest";
+/// O `ExportManifest` não tem idioma; fica registrado com este "locale".
+const NO_LOCALE: &str = "all";
+
+/// Exports por idioma, na ordem em que são processados.
+const LOCALIZED: [&str; 3] = [UPGRADES, WARFRAMES, WEAPONS];
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Changed {
@@ -26,6 +37,11 @@ pub struct Changed {
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Summary {
     pub mods: usize,
+    pub warframes: usize,
+    pub weapons: usize,
+    pub items_removed: u64,
+    pub item_translations: u64,
+    pub images: u64,
     pub mods_removed: u64,
     pub mod_sets: usize,
     pub translations: u64,
@@ -118,50 +134,144 @@ impl Syncer {
     }
 
     async fn run(&self, changed: &mut Vec<Changed>, summary: &mut Summary) -> anyhow::Result<()> {
-        let mut base_changed = false;
+        // exports cujo inglês mudou nesta execução: as traduções deles são reaplicadas
+        let mut base_changed: HashSet<&str> = HashSet::new();
         for locale in &self.locales {
             let index = self.client.fetch_index(locale).await?;
-            let entry = index
-                .into_iter()
-                .find(|e| e.export == UPGRADES)
-                .ok_or_else(|| DeError::MissingExport(format!("{UPGRADES}_{locale}")))?;
-
-            let previous = db::export_hash(&self.pool, UPGRADES, locale).await?;
             let is_base = locale == BASE_LOCALE;
-            // se o inglês mudou, reaplica as traduções (pode haver mods novos)
-            if previous.as_deref() == Some(entry.hash.as_str()) && (is_base || !base_changed) {
-                tracing::debug!(locale, "ExportUpgrades sem mudança");
-                continue;
+            for export in LOCALIZED {
+                let Some(entry) = index.iter().find(|e| e.export == export).cloned() else {
+                    // só os mods são obrigatórios; os demais são pulados com aviso
+                    if export == UPGRADES {
+                        return Err(DeError::MissingExport(format!("{export}_{locale}")).into());
+                    }
+                    tracing::warn!(locale, export, "export ausente no índice da DE");
+                    continue;
+                };
+                let previous = db::export_hash(&self.pool, export, locale).await?;
+                if previous.as_deref() == Some(entry.hash.as_str())
+                    && (is_base || !base_changed.contains(export))
+                {
+                    tracing::debug!(locale, export, "sem mudança");
+                    continue;
+                }
+
+                tracing::info!(locale, export, hash = %entry.hash, "baixando");
+                let (raw, _): (Value, Value) = self.client.fetch_export(&entry).await?;
+                let mut tx = self.pool.begin().await?;
+                match export {
+                    UPGRADES => {
+                        self.apply_upgrades(&mut tx, &raw, is_base, locale, summary)
+                            .await?
+                    }
+                    _ => {
+                        let items = if export == WARFRAMES {
+                            items::warframes(&raw)
+                        } else {
+                            items::weapons(&raw)
+                        };
+                        if is_base {
+                            let kind = if export == WARFRAMES {
+                                KIND_WARFRAME
+                            } else {
+                                KIND_WEAPON
+                            };
+                            if export == WARFRAMES {
+                                summary.warframes = items.len();
+                            } else {
+                                summary.weapons = items.len();
+                            }
+                            summary.items_removed +=
+                                db::upsert_items(&mut tx, kind, &items).await?;
+                        } else {
+                            summary.item_translations +=
+                                db::upsert_item_translations(&mut tx, locale, &items).await?;
+                        }
+                    }
+                }
+                if is_base {
+                    base_changed.insert(export);
+                }
+                db::save_export(&mut tx, export, locale, &entry.file, &entry.hash, &raw).await?;
+                tx.commit().await?;
+                changed.push(Changed {
+                    export: export.into(),
+                    locale: locale.clone(),
+                    hash: entry.hash,
+                });
             }
-
-            tracing::info!(locale, hash = %entry.hash, "baixando ExportUpgrades");
-            let (export, raw): (UpgradesExport, Value) = self.client.fetch_export(&entry).await?;
-            let (mods, sets) = export.into_parts();
-
-            let mut tx = self.pool.begin().await?;
             if is_base {
-                let raw_mods = raw_items(&raw, "ExportUpgrades");
-                let raw_sets = raw_items(&raw, "ExportModSet");
-                count_effects(&mods, summary);
-                summary.mods = mods.len();
-                summary.mod_sets = sets.len();
-                let with_raw: Vec<(Mod, Value)> = mods.into_iter().zip(raw_mods).collect();
-                let sets_raw: Vec<(ModSet, Value)> = sets.into_iter().zip(raw_sets).collect();
-                summary.mods_removed = db::upsert_mods(&mut tx, &with_raw).await?;
-                db::upsert_mod_sets(&mut tx, &sets_raw).await?;
-                base_changed = true;
-            } else {
-                summary.translations += db::upsert_translations(&mut tx, locale, &mods).await?;
+                self.sync_manifest(&index, changed, summary).await?;
             }
-            db::save_export(&mut tx, UPGRADES, locale, &entry.file, &entry.hash, &raw).await?;
-            tx.commit().await?;
-
-            changed.push(Changed {
-                export: UPGRADES.into(),
-                locale: locale.clone(),
-                hash: entry.hash,
-            });
         }
+        Ok(())
+    }
+
+    async fn apply_upgrades(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        raw: &Value,
+        is_base: bool,
+        locale: &str,
+        summary: &mut Summary,
+    ) -> anyhow::Result<()> {
+        let export: UpgradesExport = serde_json::from_value(raw.clone())?;
+        let (mods, sets) = export.into_parts();
+        if is_base {
+            count_effects(&mods, summary);
+            summary.mods = mods.len();
+            summary.mod_sets = sets.len();
+            let with_raw: Vec<(Mod, Value)> =
+                mods.into_iter().zip(raw_items(raw, UPGRADES)).collect();
+            let sets_raw: Vec<(ModSet, Value)> = sets
+                .into_iter()
+                .zip(raw_items(raw, "ExportModSet"))
+                .collect();
+            summary.mods_removed = db::upsert_mods(tx, &with_raw).await?;
+            db::upsert_mod_sets(tx, &sets_raw).await?;
+        } else {
+            summary.translations += db::upsert_translations(tx, locale, &mods).await?;
+        }
+        Ok(())
+    }
+
+    /// Imagens: um único arquivo, sem idioma, listado no índice do inglês.
+    async fn sync_manifest(
+        &self,
+        index: &[IndexEntry],
+        changed: &mut Vec<Changed>,
+        summary: &mut Summary,
+    ) -> anyhow::Result<()> {
+        let Some(entry) = index.iter().find(|e| e.export == MANIFEST).cloned() else {
+            tracing::warn!("ExportManifest ausente no índice da DE");
+            return Ok(());
+        };
+        if db::export_hash(&self.pool, MANIFEST, NO_LOCALE)
+            .await?
+            .as_deref()
+            == Some(entry.hash.as_str())
+        {
+            return Ok(());
+        }
+        tracing::info!(hash = %entry.hash, "baixando ExportManifest");
+        let (raw, _): (Value, Value) = self.client.fetch_export(&entry).await?;
+        let images: Vec<(String, String, String)> = items::manifest(&raw)
+            .into_iter()
+            .map(|(name, texture)| {
+                let url = self.client.image_url(&texture);
+                (name, texture, url)
+            })
+            .collect();
+        let mut tx = self.pool.begin().await?;
+        summary.images = db::upsert_images(&mut tx, &images).await?;
+        // o manifest bruto (~4 MB) não é guardado em raw_exports: só o hash
+        db::save_export_hash(&mut tx, MANIFEST, NO_LOCALE, &entry.file, &entry.hash).await?;
+        tx.commit().await?;
+        changed.push(Changed {
+            export: MANIFEST.into(),
+            locale: NO_LOCALE.into(),
+            hash: entry.hash,
+        });
         Ok(())
     }
 }

@@ -8,9 +8,16 @@ use sqlx::{
     postgres::{PgConnectOptions, PgPoolOptions},
 };
 
-use crate::parse::mods::{Mod, ModSet};
+use crate::parse::{
+    items::Item,
+    mods::{Mod, ModSet},
+};
 
 pub const SCHEMA: &str = "warframe";
+
+/// Versão da normalização/conversão. Aumente ao mudar o parser: os exports são
+/// reprocessados na próxima sincronização, mesmo sem update da DE.
+pub const PARSER_VERSION: i32 = 2;
 
 /// Conecta com `search_path = warframe`, cria o schema e roda as migrações.
 pub async fn connect(url: &str) -> anyhow::Result<PgPool> {
@@ -36,11 +43,15 @@ pub async fn export_hash(
     export: &str,
     locale: &str,
 ) -> sqlx::Result<Option<String>> {
-    sqlx::query_scalar("SELECT hash FROM export_files WHERE export = $1 AND locale = $2")
-        .bind(export)
-        .bind(locale)
-        .fetch_optional(pool)
-        .await
+    // com parser antigo conta como "sem hash": força o reprocessamento
+    sqlx::query_scalar(
+        "SELECT hash FROM export_files WHERE export = $1 AND locale = $2 AND parser_version = $3",
+    )
+    .bind(export)
+    .bind(locale)
+    .bind(PARSER_VERSION)
+    .fetch_optional(pool)
+    .await
 }
 
 pub async fn save_export(
@@ -70,14 +81,28 @@ pub async fn save_export(
     .bind(locale)
     .execute(&mut **tx)
     .await?;
+    save_export_hash(tx, export, locale, file, hash).await
+}
+
+/// Registra o hash atual de um export (sem guardar o JSON bruto).
+pub async fn save_export_hash(
+    tx: &mut Transaction<'_, Postgres>,
+    export: &str,
+    locale: &str,
+    file: &str,
+    hash: &str,
+) -> sqlx::Result<()> {
     sqlx::query(
-        "INSERT INTO export_files (export, locale, file, hash, fetched_at) VALUES ($1, $2, $3, $4, now())
-         ON CONFLICT (export, locale) DO UPDATE SET file = EXCLUDED.file, hash = EXCLUDED.hash, fetched_at = now()",
+        "INSERT INTO export_files (export, locale, file, hash, fetched_at, parser_version)
+         VALUES ($1, $2, $3, $4, now(), $5)
+         ON CONFLICT (export, locale) DO UPDATE SET file = EXCLUDED.file, hash = EXCLUDED.hash,
+           fetched_at = now(), parser_version = EXCLUDED.parser_version",
     )
     .bind(export)
     .bind(locale)
     .bind(file)
     .bind(hash)
+    .bind(PARSER_VERSION)
     .execute(&mut **tx)
     .await?;
     Ok(())
@@ -192,6 +217,103 @@ pub async fn upsert_translations(
         .await?
         .rows_affected();
     }
+    Ok(written)
+}
+
+// ---------- warframes e armas ----------
+
+/// Grava os itens de um `kind` (warframe/weapon) e marca como removidos os que não vieram mais.
+pub async fn upsert_items(
+    tx: &mut Transaction<'_, Postgres>,
+    kind: &str,
+    items: &[(Item, Value)],
+) -> sqlx::Result<u64> {
+    for (i, raw) in items {
+        sqlx::query(
+            "INSERT INTO items (unique_name, kind, category, name, description, passive, mastery_req,
+               buildable, codex_secret, stats, abilities, raw)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+             ON CONFLICT (unique_name) DO UPDATE SET
+               kind = EXCLUDED.kind, category = EXCLUDED.category, name = EXCLUDED.name,
+               description = EXCLUDED.description, passive = EXCLUDED.passive,
+               mastery_req = EXCLUDED.mastery_req, buildable = EXCLUDED.buildable,
+               codex_secret = EXCLUDED.codex_secret, stats = EXCLUDED.stats,
+               abilities = EXCLUDED.abilities, raw = EXCLUDED.raw, updated_at = now(), removed_at = NULL",
+        )
+        .bind(&i.unique_name)
+        .bind(i.kind)
+        .bind(&i.category)
+        .bind(&i.name)
+        .bind(&i.description)
+        .bind(&i.passive)
+        .bind(i.mastery_req)
+        .bind(i.buildable)
+        .bind(i.codex_secret)
+        .bind(&i.stats)
+        .bind(json(&i.abilities))
+        .bind(raw)
+        .execute(&mut **tx)
+        .await?;
+    }
+    let names: Vec<&str> = items.iter().map(|(i, _)| i.unique_name.as_str()).collect();
+    let removed = sqlx::query(
+        "UPDATE items SET removed_at = now()
+         WHERE kind = $2 AND removed_at IS NULL AND NOT (unique_name = ANY($1))",
+    )
+    .bind(&names)
+    .bind(kind)
+    .execute(&mut **tx)
+    .await?
+    .rows_affected();
+    Ok(removed)
+}
+
+/// Traduções de warframes/armas. Ignora itens que ainda não existem em inglês.
+pub async fn upsert_item_translations(
+    tx: &mut Transaction<'_, Postgres>,
+    locale: &str,
+    items: &[(Item, Value)],
+) -> sqlx::Result<u64> {
+    let mut written = 0;
+    for (i, _) in items {
+        written += sqlx::query(
+            "INSERT INTO item_translations (unique_name, locale, name, description, passive, abilities)
+             SELECT $1, $2, $3, $4, $5, $6 WHERE EXISTS (SELECT 1 FROM items WHERE unique_name = $1)
+             ON CONFLICT (unique_name, locale) DO UPDATE SET name = EXCLUDED.name,
+               description = EXCLUDED.description, passive = EXCLUDED.passive, abilities = EXCLUDED.abilities",
+        )
+        .bind(&i.unique_name)
+        .bind(locale)
+        .bind(&i.name)
+        .bind(&i.description)
+        .bind(&i.passive)
+        .bind(json(&i.abilities))
+        .execute(&mut **tx)
+        .await?
+        .rows_affected();
+    }
+    Ok(written)
+}
+
+/// Grava as imagens do `ExportManifest` de uma vez (são ~20 mil).
+pub async fn upsert_images(
+    tx: &mut Transaction<'_, Postgres>,
+    images: &[(String, String, String)],
+) -> sqlx::Result<u64> {
+    let names: Vec<&str> = images.iter().map(|(n, _, _)| n.as_str()).collect();
+    let textures: Vec<&str> = images.iter().map(|(_, t, _)| t.as_str()).collect();
+    let urls: Vec<&str> = images.iter().map(|(_, _, u)| u.as_str()).collect();
+    let written = sqlx::query(
+        "INSERT INTO images (unique_name, texture, url)
+         SELECT DISTINCT ON (n) n, t, u FROM UNNEST($1::text[], $2::text[], $3::text[]) AS x(n, t, u)
+         ON CONFLICT (unique_name) DO UPDATE SET texture = EXCLUDED.texture, url = EXCLUDED.url",
+    )
+    .bind(&names)
+    .bind(&textures)
+    .bind(&urls)
+    .execute(&mut **tx)
+    .await?
+    .rows_affected();
     Ok(written)
 }
 

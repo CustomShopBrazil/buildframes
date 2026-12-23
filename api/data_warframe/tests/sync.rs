@@ -198,3 +198,63 @@ async fn nao_roda_duas_sincronizacoes_ao_mesmo_tempo(_: PgPoolOptions, opts: PgC
         .unwrap();
     assert!(matches!(outcome, SyncOutcome::AlreadyRunning));
 }
+
+#[sqlx::test(migrations = false)]
+async fn sincroniza_warframes_armas_e_imagens(_: PgPoolOptions, opts: PgConnectOptions) {
+    let pool = pool(opts).await;
+    let de = FakeDe::start().await;
+    de.publish_all("en", "h1", 1).await;
+    de.publish_all("pt", "h1", 1).await;
+    let s = syncer(&pool, &de.url(), &de.url(), &["en", "pt"]);
+
+    let report = done(s.sync().await.unwrap());
+    assert_eq!(report.summary.warframes, 2);
+    assert_eq!(report.summary.weapons, 5);
+    assert_eq!(report.summary.images, 8);
+    assert_eq!(report.changed.len(), 7); // 3 exports x 2 idiomas + manifest
+
+    let buildable = count(&pool, "SELECT count(*) FROM items WHERE buildable").await;
+    assert_eq!(buildable, 6, "a peça de kitgun não é montável");
+    let class: String = sqlx::query_scalar(
+        "SELECT stats->>'weapon_class' FROM items WHERE unique_name = '/Lotus/Weapons/Tenno/Shotgun/QuadShotgun'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(class, "shotgun");
+    let image: String = sqlx::query_scalar(
+        "SELECT url FROM images WHERE unique_name = '/Lotus/Powersuits/Volt/Volt'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(image.starts_with(&format!("{}/PublicExport/Lotus/", de.url())));
+    let ability: String = sqlx::query_scalar(
+        "SELECT abilities->0->>'name' FROM item_translations WHERE unique_name = '/Lotus/Powersuits/Volt/Volt' AND locale = 'pt'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(ability, "Eletrocussão");
+
+    // sem mudança: nada é baixado de novo (os mocks esperam 1 download cada)
+    let again = done(s.sync().await.unwrap());
+    assert!(again.changed.is_empty());
+}
+
+#[sqlx::test(migrations = false)]
+async fn parser_novo_reprocessa_sem_update_da_de(_: PgPoolOptions, opts: PgConnectOptions) {
+    let pool = pool(opts).await;
+    let de = FakeDe::start().await;
+    // mesmo hash, baixado duas vezes: a segunda por causa da versão do parser
+    de.publish("en", "h1", &fixture("en"), 2).await;
+    let s = syncer(&pool, &de.url(), &de.url(), &["en"]);
+    done(s.sync().await.unwrap());
+    sqlx::query("UPDATE export_files SET parser_version = 0")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let again = done(s.sync().await.unwrap());
+    assert_eq!(again.changed.len(), 1);
+    assert_eq!(again.summary.mods, 8);
+}

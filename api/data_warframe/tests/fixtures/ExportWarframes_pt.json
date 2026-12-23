@@ -1,0 +1,84 @@
+{
+ "ExportWarframes": [
+  {
+   "uniqueName": "/Lotus/Powersuits/Volt/Volt",
+   "name": "Volt",
+   "parentName": "/Lotus/Powersuits/Volt/VoltBaseSuit",
+   "description": "A eletricidade flui através do Volt e seus ataques causam alto dano. Seus inimigos ficarão 'chocados'.",
+   "health": 270,
+   "shield": 455,
+   "armor": 105,
+   "stamina": 3,
+   "power": 100,
+   "codexSecret": false,
+   "masteryReq": 0,
+   "sprintSpeed": 1,
+   "passiveDescription": "Gera cargas elétricas ao se mover enquanto estiver no chão, acumulando |DAMAGE| de dano por cada metro percorrido. O dano é descarregado em seu próximo ataque.",
+   "abilities": [
+    {
+     "abilityUniqueName": "/Lotus/Powersuits/Volt/Abilities/ShockAbility",
+     "abilityName": "Eletrocussão",
+     "description": "Lançará um projétil voltaico que atordoará e causará dano ao alvo atingido, além de gerar uma corrente de eletricidade que atingirá os inimigos próximos do alvo."
+    },
+    {
+     "abilityUniqueName": "/Lotus/Powersuits/Volt/Abilities/SpeedAbility",
+     "abilityName": "Eletro Velocidade",
+     "description": "Imbuirá o Volt e seus aliados próximos com uma corrente elétrica, fornecendo um breve aumento na Velocidade de Movimento e na Velocidade de Recarga."
+    },
+    {
+     "abilityUniqueName": "/Lotus/Powersuits/Volt/Abilities/ShieldAbility",
+     "abilityName": "Escudo Elétrico",
+     "description": "O Volt implantará um escudo elétrico que bloqueia ataques inimigos e adiciona Dano <DT_ELECTRICITY_COLOR>Elétrico aos projéteis.\r\n \r\nSEGURE para equipar o escudo e obter cobertura móvel."
+    },
+    {
+     "abilityUniqueName": "/Lotus/Powersuits/Volt/Abilities/OverLoadAbility",
+     "abilityName": "Descarga Elétrica",
+     "description": "O Volt descarregará a eletricidade que flui pelo seu corpo, criando uma onda de choque que paralisará e causará dano aos inimigos próximos. Inimigos que estiverem no limite do alcance da onda de choque serão atordoados."
+    }
+   ],
+   "productCategory": "Suits"
+  },
+  {
+   "uniqueName": "/Lotus/Powersuits/Excalibur/Excalibur",
+   "name": "Excalibur",
+   "parentName": "/Lotus/Powersuits/Excalibur/ExcaliburBaseSuit",
+   "description": "O Excalibur representa o espírito guerreiro. Sua habilidade com espadas causa alto dano, tornando ele a personificação da excelência marcial.",
+   "health": 270,
+   "shield": 270,
+   "armor": 240,
+   "stamina": 3,
+   "power": 100,
+   "codexSecret": false,
+   "masteryReq": 0,
+   "longDescription": "Os Sentients haviam vencido. Eles voltaram nossas armas, nossa tecnologia, contra nós. Quanto mais avançados ficávamos, maiores eram as nossas perdas. A guerra estaria acabada a menos que encontrássemos um novo caminho. Em nosso desespero, voltamos para o Void. A luz ofuscante, o espaço infernal onde nossa ciência e nossa razão falharam.\r\n\r\nTomamos os poucos atormentados que conseguiram retornar daquele lugar. Construímos um chassi ao redor deles, um conduto para sua aflição. Demos a eles as ferramentas dos velhos caminhos. Arma e lâmina. Um novo guerreiro, um novo código nasceu. Estes rejeitados, estes Tenno, se tornaram nossos salvadores. Guerreiros-deuses moldados em aço e fúria atacando nossos inimigos de uma forma que jamais puderam compreender.\r\n\r\nExcalibur foi o primeiro.\r\n\r\nArquivos Orokin de 'Warframe'",
+   "sprintSpeed": 1,
+   "passiveDescription": "Ao utilizar Espadas, o Excalibur causará |DAMAGE|% de dano adicional e atacará |SPEED|% mais rápido.",
+   "exalted": [
+    "/Lotus/Powersuits/Excalibur/DoomSword"
+   ],
+   "abilities": [
+    {
+     "abilityUniqueName": "/Lotus/Powersuits/Excalibur/Abilities/SlashDashNewAbility",
+     "abilityName": "Investida Relâmpago",
+     "description": "Golpeará e atravessará os inimigos com o auxílio de um espectro. Os cortes da poderosa Lâmina Exaltada infligirão um Efeito de Status <DT_SLASH_COLOR>Cortante."
+    },
+    {
+     "abilityUniqueName": "/Lotus/Powersuits/Excalibur/Abilities/RadialBlindAbility",
+     "abilityName": "Ofuscação Radial",
+     "description": "Emitirá um clarão de luz ofuscante, cegando todos os inimigos próximos."
+    },
+    {
+     "abilityUniqueName": "/Lotus/Powersuits/Excalibur/Abilities/RadialJavelinAbility",
+     "abilityName": "Empalação Radial",
+     "description": "Conjurará lanças ao seu redor que empalarão os inimigos próximos, causando um Efeito de Status <DT_SLASH_COLOR>Cortante."
+    },
+    {
+     "abilityUniqueName": "/Lotus/Powersuits/Excalibur/Abilities/SwordOfDoomAbility",
+     "abilityName": "Lâmina Exaltada",
+     "description": "Invocará uma espada reluzente e poderosa."
+    }
+   ],
+   "productCategory": "Suits"
+  }
+ ]
+}

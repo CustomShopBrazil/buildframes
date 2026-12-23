@@ -140,3 +140,46 @@ async fn sync_manual_exige_token_quando_configurado(_: PgPoolOptions, opts: PgCo
     // nada mudou na DE desde a primeira sincronização
     assert_eq!(body["changed"].as_array().unwrap().len(), 0);
 }
+
+#[sqlx::test(migrations = false)]
+async fn lista_e_busca_warframes_e_armas(_: PgPoolOptions, opts: PgConnectOptions) {
+    let pool = pool(opts).await;
+    let de = FakeDe::start().await;
+    de.publish_all("en", "h1", 1).await;
+    de.publish_all("pt", "h1", 1).await;
+    let s = Arc::new(syncer(&pool, &de.url(), &de.url(), &["en", "pt"]));
+    s.sync().await.unwrap();
+    let app = router(AppState {
+        pool,
+        syncer: s,
+        admin_token: None,
+    });
+
+    // padrão: só montáveis
+    let (_, body) = get(&app, "/items?kind=weapon").await;
+    assert_eq!(body["total"], 4);
+    let (_, body) = get(&app, "/items?kind=weapon&buildable=all").await;
+    assert_eq!(body["total"], 5);
+
+    let (_, body) = get(&app, "/items?category=warframe&q=volt&locale=pt").await;
+    let volt = &body["items"][0];
+    assert_eq!(volt["name"], "Volt");
+    assert_eq!(volt["abilities"][0]["name"], "Eletrocussão");
+    assert!(
+        volt["image"]
+            .as_str()
+            .unwrap()
+            .contains("/PublicExport/Lotus/")
+    );
+
+    let (status, body) = get(&app, "/items/Lotus/Weapons/Tenno/Rifle/Rifle").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["stats"]["weapon_class"], "rifle");
+    assert_eq!(body["stats"]["damage"]["slash"], 8.16);
+
+    let (_, body) = get(&app, "/mods?q=serration").await;
+    assert!(body["items"][0]["image"].is_string());
+
+    let (status, _) = get(&app, "/items/Lotus/Nao/Existe").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}

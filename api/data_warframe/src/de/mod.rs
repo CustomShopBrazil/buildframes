@@ -84,6 +84,11 @@ impl DeClient {
     }
 
     /// Sem esperas entre tentativas (para testes).
+    /// URL oficial de uma imagem do `ExportManifest` (`textureLocation`).
+    pub fn image_url(&self, texture: &str) -> String {
+        format!("{}/PublicExport{}", self.content, texture)
+    }
+
     pub fn with_attempts(mut self, attempts: u32) -> Self {
         self.attempts = attempts.max(1);
         self
