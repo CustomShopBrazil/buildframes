@@ -17,6 +17,17 @@ use tokio::sync::Mutex;
 const TTL: Duration = Duration::from_secs(10 * 60);
 /// Cabe o catálogo inteiro numa página (máximo do data_warframe).
 const PAGE: usize = 2000;
+/// Consultas de drops guardadas em memória (a tabela só muda quando a DE publica).
+const MAX_DROP_CACHE: usize = 4000;
+
+/// O que procurar na tabela de drops.
+#[derive(Debug, Clone, Copy)]
+pub enum DropQuery<'a> {
+    /// uniqueName de um warframe, arma ou mod.
+    For(&'a str),
+    /// Nome exato em inglês, como na tabela (`Axi A1 Relic`).
+    Name(&'a str),
+}
 
 #[derive(Debug)]
 pub enum CatalogError {
@@ -52,10 +63,14 @@ struct Page {
     items: Vec<Value>,
 }
 
+/// Quando a consulta foi feita e a resposta (`None` = item desconhecido).
+type CachedDrops = (Instant, Option<Arc<Value>>);
+
 pub struct Catalog {
     http: reqwest::Client,
     base: String,
     cache: Mutex<HashMap<String, (Instant, Arc<Snapshot>)>>,
+    drops: Mutex<HashMap<String, CachedDrops>>,
 }
 
 impl Catalog {
@@ -67,7 +82,47 @@ impl Catalog {
                 .expect("cliente HTTP"),
             base: base.trim_end_matches('/').to_string(),
             cache: Mutex::new(HashMap::new()),
+            drops: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// Onde o item cai, segundo a tabela oficial. `None` = item desconhecido.
+    pub async fn drops(&self, query: DropQuery<'_>) -> Result<Option<Arc<Value>>, CatalogError> {
+        let (key, value) = match query {
+            DropQuery::For(u) => ("for", u),
+            DropQuery::Name(n) => ("name", n),
+        };
+        let cache_key = format!("{key}={value}");
+        if let Some((at, hit)) = self.drops.lock().await.get(&cache_key)
+            && at.elapsed() < TTL
+        {
+            return Ok(hit.clone());
+        }
+        let url = reqwest::Url::parse_with_params(&format!("{}/drops", self.base), [(key, value)])
+            .map_err(|e| CatalogError::Unavailable(e.to_string()))?;
+        let res = self
+            .http
+            .get(url)
+            .send()
+            .await
+            .map_err(|e| CatalogError::Unavailable(e.to_string()))?;
+        let found = if res.status() == reqwest::StatusCode::NOT_FOUND {
+            None
+        } else {
+            let body: Value = res
+                .error_for_status()
+                .map_err(|e| CatalogError::Unavailable(e.to_string()))?
+                .json()
+                .await
+                .map_err(|e| CatalogError::Unavailable(e.to_string()))?;
+            Some(Arc::new(body))
+        };
+        let mut cache = self.drops.lock().await;
+        if cache.len() >= MAX_DROP_CACHE {
+            cache.clear();
+        }
+        cache.insert(cache_key, (Instant::now(), found.clone()));
+        Ok(found)
     }
 
     /// Catálogo no idioma pedido (`en`, `pt`...), da memória ou do data_warframe.
