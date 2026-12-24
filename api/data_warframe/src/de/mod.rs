@@ -83,12 +83,12 @@ impl DeClient {
         }
     }
 
-    /// Sem esperas entre tentativas (para testes).
     /// URL oficial de uma imagem do `ExportManifest` (`textureLocation`).
     pub fn image_url(&self, texture: &str) -> String {
         format!("{}/PublicExport{}", self.content, texture)
     }
 
+    /// Número de tentativas por download (1 nos testes, para não esperar).
     pub fn with_attempts(mut self, attempts: u32) -> Self {
         self.attempts = attempts.max(1);
         self
@@ -155,6 +155,12 @@ impl DeClient {
         lzma_rs::lzma_decompress(&mut Cursor::new(bytes), &mut out)
             .map_err(|e| DeError::Lzma(e.to_string()))?;
         Ok(parse_index(&String::from_utf8_lossy(&out)))
+    }
+
+    /// Baixa uma página de texto (a tabela de drops). Segue redirecionamentos.
+    pub async fn fetch_text(&self, url: &str) -> Result<String, DeError> {
+        let bytes = self.get_bytes(url).await?;
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
     }
 
     /// Baixa um export. Devolve o JSON já desserializado e o texto bruto.

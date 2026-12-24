@@ -9,6 +9,7 @@ use sqlx::{
 };
 
 use crate::parse::{
+    drops::Drop,
     items::Item,
     mods::{Mod, ModSet},
 };
@@ -315,6 +316,105 @@ pub async fn upsert_images(
     .await?
     .rows_affected();
     Ok(written)
+}
+
+/// Troca a tabela de drops inteira (são ~45 mil linhas).
+pub async fn replace_drops(
+    tx: &mut Transaction<'_, Postgres>,
+    drops: &[Drop],
+) -> sqlx::Result<u64> {
+    sqlx::query("DELETE FROM drops").execute(&mut **tx).await?;
+    let col = |f: fn(&Drop) -> &str| drops.iter().map(f).collect::<Vec<_>>();
+    let sections = col(|d| &d.section);
+    let sources = col(|d| &d.source);
+    let items = col(|d| &d.item);
+    let details: Vec<Option<&str>> = drops.iter().map(|d| d.detail.as_deref()).collect();
+    let rarities: Vec<Option<&str>> = drops.iter().map(|d| d.rarity.as_deref()).collect();
+    let chances: Vec<f64> = drops.iter().map(|d| d.chance).collect();
+    let source_chances: Vec<Option<f64>> = drops.iter().map(|d| d.source_chance).collect();
+    let written = sqlx::query(
+        "INSERT INTO drops (section, source, detail, item, item_key, rarity, chance, source_chance)
+         SELECT s, src, d, i, lower(i), r, c, sc
+         FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::float8[], $7::float8[])
+           AS x(s, src, d, i, r, c, sc)",
+    )
+    .bind(&sections)
+    .bind(&sources)
+    .bind(&details)
+    .bind(&items)
+    .bind(&rarities)
+    .bind(&chances)
+    .bind(&source_chances)
+    .execute(&mut **tx)
+    .await?
+    .rows_affected();
+    Ok(written)
+}
+
+// ---------- wiki ----------
+
+/// Armas atuais sem nenhuma linha na tabela de drops (mesma regra da rota `/drops`:
+/// nome exato ou nome + espaço, sem contar o que pertence a um item de nome maior).
+/// Devolve `(unique_name, name)`.
+pub async fn weapons_without_drops(pool: &PgPool) -> sqlx::Result<Vec<(String, String)>> {
+    sqlx::query_as(
+        "SELECT it.unique_name, it.name FROM items it
+         WHERE it.kind = 'weapon' AND it.buildable AND it.removed_at IS NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM drops d
+             WHERE (d.item_key = lower(it.name) OR left(d.item_key, length(it.name) + 1) = lower(it.name) || ' ')
+               AND NOT EXISTS (
+                 SELECT 1 FROM items o WHERE o.removed_at IS NULL AND length(o.name) > length(it.name)
+                   AND (d.item_key = lower(o.name) OR left(d.item_key, length(o.name) + 1) = lower(o.name) || ' ')))
+         ORDER BY it.name",
+    )
+    .fetch_all(pool)
+    .await
+}
+
+/// `unique_name → (revid, lido em)` do que já foi lido da wiki.
+pub async fn wiki_revisions(pool: &PgPool) -> sqlx::Result<Vec<(String, i64, i64)>> {
+    sqlx::query_as(
+        "SELECT item_unique_name, revid, extract(epoch FROM fetched_at)::bigint FROM wiki_acquisition",
+    )
+    .fetch_all(pool)
+    .await
+}
+
+pub async fn upsert_wiki(
+    pool: &PgPool,
+    unique_name: &str,
+    title: &str,
+    url: &str,
+    revid: i64,
+    paragraphs: &[String],
+) -> sqlx::Result<()> {
+    sqlx::query(
+        "INSERT INTO wiki_acquisition (item_unique_name, title, url, revid, paragraphs)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (item_unique_name) DO UPDATE
+           SET title = EXCLUDED.title, url = EXCLUDED.url, revid = EXCLUDED.revid,
+               paragraphs = EXCLUDED.paragraphs, fetched_at = now()",
+    )
+    .bind(unique_name)
+    .bind(title)
+    .bind(url)
+    .bind(revid)
+    .bind(paragraphs)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Apaga o que não está mais na lista (arma que ganhou drop, removida ou sem página).
+pub async fn prune_wiki(pool: &PgPool, keep: &[String]) -> sqlx::Result<u64> {
+    Ok(
+        sqlx::query("DELETE FROM wiki_acquisition WHERE NOT (item_unique_name = ANY($1))")
+            .bind(keep)
+            .execute(pool)
+            .await?
+            .rows_affected(),
+    )
 }
 
 // ---------- execuções ----------

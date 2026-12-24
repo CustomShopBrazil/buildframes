@@ -33,6 +33,7 @@ pub fn router(state: AppState) -> Router {
         .route("/mods/{*unique_name}", get(get_mod))
         .route("/items", get(list_items))
         .route("/items/{*unique_name}", get(get_item))
+        .route("/drops", get(list_drops))
         .with_state(state)
 }
 
@@ -125,6 +126,8 @@ async fn sync_now(State(s): State<AppState>, headers: HeaderMap) -> ApiResult<Re
 struct ModRow {
     unique_name: String,
     name: String,
+    /// Nome em inglês (o da wiki e da tabela de drops).
+    name_en: String,
     description: Option<String>,
     #[serde(rename = "type")]
     mod_type: Option<String>,
@@ -161,7 +164,7 @@ macro_rules! mods_from {
 macro_rules! mod_select {
     () => {
         concat!(
-            "SELECT m.unique_name, COALESCE(t.name, m.name) AS name,
+            "SELECT m.unique_name, COALESCE(t.name, m.name) AS name, m.name AS name_en,
                COALESCE(t.description, m.description) AS description, m.mod_type, m.compat_name, m.polarity,
                m.rarity, m.base_drain, m.fusion_limit, m.is_exilus, m.is_augment, m.augment_for, m.is_riven,
                m.mod_set, i.url AS image, COALESCE(t.level_stats, m.level_stats) AS level_stats, m.effects, m.updated_at, m.removed_at",
@@ -261,6 +264,8 @@ struct ItemRow {
     kind: String,
     category: String,
     name: String,
+    /// Nome em inglês (o da wiki e da tabela de drops).
+    name_en: String,
     description: Option<String>,
     passive: Option<String>,
     mastery_req: i32,
@@ -283,7 +288,7 @@ macro_rules! items_from {
 macro_rules! item_select {
     () => {
         concat!(
-            "SELECT it.unique_name, it.kind, it.category, COALESCE(t.name, it.name) AS name,
+            "SELECT it.unique_name, it.kind, it.category, COALESCE(t.name, it.name) AS name, it.name AS name_en,
                COALESCE(t.description, it.description) AS description, COALESCE(t.passive, it.passive) AS passive,
                it.mastery_req, it.buildable, i.url AS image, it.stats,
                CASE WHEN t.abilities IS NULL OR t.abilities = '[]' THEN it.abilities ELSE t.abilities END AS abilities,
@@ -374,4 +379,133 @@ async fn get_item(
             format!("item {unique_name} não encontrado"),
         )
     })
+}
+
+// ---------- drops ----------
+
+#[derive(Serialize, sqlx::FromRow)]
+struct DropRow {
+    section: String,
+    source: String,
+    detail: Option<String>,
+    item: String,
+    rarity: Option<String>,
+    chance: f64,
+    source_chance: Option<f64>,
+    /// Relíquias: `true` se a relíquia ainda cai em alguma missão (senão está fora
+    /// de circulação). `null` nas outras fontes.
+    relic_available: Option<bool>,
+}
+
+#[derive(Deserialize)]
+struct DropParams {
+    /// uniqueName de um warframe, arma ou mod.
+    #[serde(rename = "for")]
+    for_unique: Option<String>,
+    /// Nome exato, em inglês, como está na tabela (ex.: `Axi A1 Relic`).
+    name: Option<String>,
+}
+
+macro_rules! drop_columns {
+    () => {
+        "SELECT section, source, detail, item, rarity, chance, source_chance,
+           CASE WHEN d.section = 'relicRewards'
+             THEN EXISTS (SELECT 1 FROM drops r WHERE r.item_key = lower(d.source) AND r.section <> 'relicRewards')
+           END AS relic_available
+         FROM drops d "
+    };
+}
+macro_rules! drop_order {
+    () => {
+        " ORDER BY COALESCE(d.source_chance, 100) * d.chance DESC, d.source, d.detail LIMIT 500"
+    };
+}
+
+/// `GET /drops?for=/Lotus/Powersuits/Volt/VoltPrime` ou `GET /drops?name=Axi A1 Relic`.
+///
+/// Para warframes e armas, entram também as partes (`Volt Prime Neuroptics Blueprint`),
+/// sem pegar as de outro item com nome maior (`Braton` não leva `Braton Prime Stock`).
+async fn list_drops(
+    State(s): State<AppState>,
+    Query(p): Query<DropParams>,
+) -> ApiResult<Json<Value>> {
+    let mut wiki = Value::Null;
+    let (name, rows): (String, Vec<DropRow>) = match (&p.for_unique, &p.name) {
+        (Some(u), _) => {
+            let unique_name = format!("/{}", u.trim_start_matches('/'));
+            let item: Option<String> =
+                sqlx::query_scalar("SELECT name FROM items WHERE unique_name = $1")
+                    .bind(&unique_name)
+                    .fetch_optional(&s.pool)
+                    .await?;
+            if let Some(name) = item {
+                wiki = wiki_acquisition(&s.pool, &unique_name).await?;
+                let rows = sqlx::query_as(concat!(
+                    drop_columns!(),
+                    "WHERE (d.item_key = lower($1) OR left(d.item_key, length($1) + 1) = lower($1) || ' ')
+                       AND NOT EXISTS (
+                         SELECT 1 FROM items o WHERE o.removed_at IS NULL AND length(o.name) > length($1)
+                           AND (d.item_key = lower(o.name) OR left(d.item_key, length(o.name) + 1) = lower(o.name) || ' '))",
+                    drop_order!()
+                ))
+                .bind(&name)
+                .fetch_all(&s.pool)
+                .await?;
+                (name, rows)
+            } else {
+                let name: String =
+                    sqlx::query_scalar("SELECT name FROM mods WHERE unique_name = $1")
+                        .bind(&unique_name)
+                        .fetch_optional(&s.pool)
+                        .await?
+                        .ok_or_else(|| {
+                            ApiError(
+                                StatusCode::NOT_FOUND,
+                                format!("{unique_name} não encontrado"),
+                            )
+                        })?;
+                let rows = exact_drops(&s.pool, &name).await?;
+                (name, rows)
+            }
+        }
+        (None, Some(name)) => (name.clone(), exact_drops(&s.pool, name).await?),
+        (None, None) => {
+            return Err(ApiError(
+                StatusCode::BAD_REQUEST,
+                "informe for=<uniqueName> ou name=<nome>".into(),
+            ));
+        }
+    };
+    Ok(Json(json!({ "name": name, "items": rows, "wiki": wiki })))
+}
+
+/// Como conseguir, segundo a wiki oficial (só armas sem drop catalogado).
+async fn wiki_acquisition(pool: &PgPool, unique_name: &str) -> sqlx::Result<Value> {
+    let row: Option<(String, String, Vec<String>)> = sqlx::query_as(
+        "SELECT title, url, paragraphs FROM wiki_acquisition
+         WHERE item_unique_name = $1 AND cardinality(paragraphs) > 0",
+    )
+    .bind(unique_name)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.map_or(Value::Null, |(title, url, paragraphs)| {
+        json!({
+            "title": title,
+            "url": url,
+            "paragraphs": paragraphs,
+            "license": crate::wiki::LICENSE,
+            "source": "WARFRAME Wiki",
+        })
+    }))
+}
+
+async fn exact_drops(pool: &PgPool, name: &str) -> sqlx::Result<Vec<DropRow>> {
+    sqlx::query_as(concat!(
+        drop_columns!(),
+        "WHERE d.item_key = lower($1)",
+        drop_order!()
+    ))
+    .bind(name)
+    .fetch_all(pool)
+    .await
 }

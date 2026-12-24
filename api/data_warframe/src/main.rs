@@ -7,6 +7,7 @@ use data_warframe::{
     de::DeClient,
     http::{self, AppState},
     sync::{SyncOutcome, Syncer},
+    wiki::WikiClient,
 };
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::EnvFilter;
@@ -36,7 +37,15 @@ async fn main() -> anyhow::Result<()> {
         &config.de_content_url,
         &config.user_agent,
     );
-    let syncer = Arc::new(Syncer::new(pool.clone(), client, &config.locales));
+    let wiki = config
+        .wiki_url
+        .as_deref()
+        .map(|url| WikiClient::new(url, &config.user_agent));
+    let syncer = Arc::new(
+        Syncer::new(pool.clone(), client, &config.locales)
+            .with_drops(config.drops_url.clone())
+            .with_wiki(wiki),
+    );
 
     if mode == "sync" {
         match syncer.sync().await? {

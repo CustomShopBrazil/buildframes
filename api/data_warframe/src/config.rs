@@ -14,7 +14,24 @@ pub struct Config {
     pub admin_token: Option<String>,
     pub de_origin_url: String,
     pub de_content_url: String,
+    /// Página oficial da tabela de drops. Vazio = não sincroniza drops.
+    pub drops_url: Option<String>,
+    /// WARFRAME Wiki oficial, para as armas sem drop catalogado. Vazio = não consulta.
+    pub wiki_url: Option<String>,
     pub user_agent: String,
+}
+
+/// Redireciona para a página atual no CDN da DE.
+pub const DEFAULT_DROPS_URL: &str = "https://www.warframe.com/droptables";
+pub const DEFAULT_WIKI_URL: &str = "https://wiki.warframe.com";
+
+/// Definida e vazia desliga; sem definir, usa o padrão.
+fn optional_url(name: &str, default: &str) -> Option<String> {
+    match std::env::var(name) {
+        Ok(v) if v.trim().is_empty() => None,
+        Ok(v) => Some(v.trim().to_string()),
+        Err(_) => Some(default.into()),
+    }
 }
 
 fn var(name: &str) -> Option<String> {
@@ -66,6 +83,8 @@ impl Config {
                 .unwrap_or_else(|| "https://origin.warframe.com".into()),
             de_content_url: var("DE_CONTENT_URL")
                 .unwrap_or_else(|| "https://content.warframe.com".into()),
+            drops_url: optional_url("DATA_WF_DROPS_URL", DEFAULT_DROPS_URL),
+            wiki_url: optional_url("DATA_WF_WIKI_URL", DEFAULT_WIKI_URL),
             user_agent: concat!("data-warframe/", env!("CARGO_PKG_VERSION")).into(),
         })
     }

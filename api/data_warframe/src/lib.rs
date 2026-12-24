@@ -5,3 +5,4 @@ pub mod de;
 pub mod http;
 pub mod parse;
 pub mod sync;
+pub mod wiki;
