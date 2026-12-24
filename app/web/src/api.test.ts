@@ -4,27 +4,29 @@ import { mockFetch } from './test/fetch'
 
 describe('api', () => {
   it('monta as URLs do back', async () => {
-    const spy = mockFetch({ '/api/mods?for=%2FLotus%2FX': [], '/api/items/Lotus/X': { name: 'X' } })
-    await api.modsFor('/Lotus/X')
+    const spy = mockFetch({
+      '/api/drops?for=%2FLotus%2FX': { name: 'X', items: [] },
+      '/api/drops?name=Axi%20A1%20Relic': { name: 'Axi A1 Relic', items: [] },
+      '/api/items/Lotus/X': { name: 'X' },
+      '/api/mods': [],
+    })
+    await api.drops('/Lotus/X')
+    await api.dropsByName('Axi A1 Relic')
+    await api.allMods()
     expect((await api.item('/Lotus/X')).name).toBe('X')
-    expect(spy).toHaveBeenCalledTimes(2)
+    expect(spy).toHaveBeenCalledTimes(4)
   })
 
   it('usa a mensagem de erro do back', async () => {
-    mockFetch({ 'POST /api/builds': () => ({ status: 400, body: { error: 'nome inválido' } }) })
-    const err = await api.createBuild({ name: '', item_unique_name: '/X', data: { reactor: true, slots: {} } }).catch((e) => e)
+    mockFetch({ '/api/arsenal': () => ({ status: 502, body: { error: 'data_warframe indisponível' } }) })
+    const err = await api.arsenal().catch((e: unknown) => e)
     expect(err).toBeInstanceOf(ApiError)
-    expect(err.status).toBe(400)
-    expect(err.message).toBe('nome inválido')
+    expect((err as ApiError).status).toBe(502)
+    expect((err as ApiError).message).toBe('data_warframe indisponível')
   })
 
   it('sem corpo JSON fica o status', async () => {
     mockFetch({})
     await expect(api.health()).rejects.toThrow('404 Not Found')
-  })
-
-  it('DELETE com 204 não tenta ler JSON', async () => {
-    mockFetch({ 'DELETE /api/builds/abc': () => ({ status: 204 }) })
-    await expect(api.deleteBuild('abc')).resolves.toBeUndefined()
   })
 })

@@ -24,4 +24,3 @@ export const CLASS_LABEL: Record<string, string> = {
 }
 
 export const itemLink = (uniqueName: string) => `/item?u=${encodeURIComponent(uniqueName)}`
-export const newBuildLink = (uniqueName: string) => `/build/new?u=${encodeURIComponent(uniqueName)}`

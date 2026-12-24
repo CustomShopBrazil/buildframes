@@ -1,6 +1,6 @@
 import type { Polarity } from '../types'
 
-/** Marca do BuildsFrame: losango duplo com chanfro (desenho próprio). */
+/** Marca do Tennos Path: losango duplo com chanfro (desenho próprio). */
 export function Logo({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
@@ -26,14 +26,18 @@ export const POLARITY_LABEL: Record<Polarity, string> = {
 }
 
 /**
- * `true` = usa os arquivos de `public/polarities/<nome>.svg` (ver o README de lá).
- * A DE não publica esses ícones no PublicExport; por padrão ficam os desenhos abaixo.
+ * `true` = usa os ícones do jogo em `public/polarities/<nome>.svg`, baixados da
+ * WARFRAME Wiki oficial (ver o README de lá). A DE não publica esses ícones no
+ * PublicExport. `false` = usa os desenhos abaixo.
  */
-export const OFFICIAL_POLARITY_ICONS = false
+export const OFFICIAL_POLARITY_ICONS = true
+
+/** Polaridades que têm arquivo em `public/polarities/`; as outras usam o desenho. */
+const OFFICIAL_FILES = new Set<Polarity>(['madurai', 'vazarin', 'naramon', 'zenurik', 'unairu', 'penjaga', 'umbra'])
 
 /**
- * Glifos preenchidos inspirados no formato das polaridades do jogo
- * (aproximações desenhadas para o site, não os arquivos oficiais).
+ * Glifos próprios do site: reserva quando `OFFICIAL_POLARITY_ICONS` está
+ * desligado, e para `universal` e `any`, que não têm arquivo.
  */
 const GLYPHS: Record<Polarity, string> = {
   // duas lâminas em "V" invertido
@@ -57,7 +61,7 @@ const GLYPHS: Record<Polarity, string> = {
 export function PolarityIcon({ polarity, size = 16 }: { polarity: Polarity | null; size?: number }) {
   if (!polarity) return null
   const label = POLARITY_LABEL[polarity]
-  if (OFFICIAL_POLARITY_ICONS) {
+  if (OFFICIAL_POLARITY_ICONS && OFFICIAL_FILES.has(polarity)) {
     const url = `/polarities/${polarity}.svg`
     return (
       <span

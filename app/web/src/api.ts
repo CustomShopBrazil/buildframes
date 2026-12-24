@@ -1,4 +1,4 @@
-import type { ArsenalItem, Build, BuildData, Category, Item, Mod } from './types'
+import type { ArsenalItem, Category, Drops, Item, Mod } from './types'
 
 export type Health = { status: string; version: string }
 
@@ -31,19 +31,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 const q = encodeURIComponent
 
-export type BuildInput = { name: string; item_unique_name: string; data: BuildData }
-
 export const api = {
   health: () => request<Health>('/health'),
   arsenal: (category?: Category) =>
     request<ArsenalItem[]>(`/arsenal${category ? `?category=${category}` : ''}`),
   item: (uniqueName: string) => request<Item>(`/items${uniqueName}`),
-  modsFor: (uniqueName: string) => request<Mod[]>(`/mods?for=${q(uniqueName)}`),
-  builds: (item?: string) => request<Build[]>(`/builds${item ? `?item=${q(item)}` : ''}`),
-  build: (id: string) => request<Build>(`/builds/${q(id)}`),
-  createBuild: (input: BuildInput) =>
-    request<Build>('/builds', { method: 'POST', body: JSON.stringify(input) }),
-  updateBuild: (id: string, input: BuildInput) =>
-    request<Build>(`/builds/${q(id)}`, { method: 'PUT', body: JSON.stringify(input) }),
-  deleteBuild: (id: string) => request<void>(`/builds/${q(id)}`, { method: 'DELETE' }),
+  /** Todos os mods colecionáveis (um por nome). */
+  allMods: () => request<Mod[]>('/mods'),
+  /** Onde cai um warframe, arma (e suas partes) ou mod. */
+  drops: (uniqueName: string) => request<Drops>(`/drops?for=${q(uniqueName)}`),
+  /** Onde cai algo pelo nome em inglês da tabela (ex.: uma relíquia). */
+  dropsByName: (name: string) => request<Drops>(`/drops?name=${q(name)}`),
 }

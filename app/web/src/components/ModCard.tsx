@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { drain as drainOf, modText } from '../lib/calc'
+import { modDrain, modText } from '../lib/stats'
 import type { Mod } from '../types'
 import { PolarityIcon } from './Icons'
 
@@ -40,7 +40,7 @@ type Props = {
  */
 export function ModCard({ mod, rank, drain, drainState = '', compact, used, onPick }: Props) {
   const r = rank ?? mod.fusion_limit
-  const d = drain ?? drainOf(mod, r, null)
+  const d = drain ?? modDrain(mod, r)
   const className = [
     'mod-card',
     `rarity-${mod.rarity ?? 'common'}`,
@@ -49,7 +49,7 @@ export function ModCard({ mod, rank, drain, drainState = '', compact, used, onPi
   ].join(' ')
   const content: ReactNode = (
     <>
-      <span className="art" style={mod.image ? { backgroundImage: `url("${mod.image}")` } : undefined} />
+      <span className="art">{mod.image && <img src={mod.image} alt="" loading="lazy" draggable={false} />}</span>
       <span className={`drain ${d < 0 ? 'bonus' : drainState}`}>
         {d < 0 ? `+${-d}` : d}
         <PolarityIcon polarity={mod.polarity} size={compact ? 12 : 14} />

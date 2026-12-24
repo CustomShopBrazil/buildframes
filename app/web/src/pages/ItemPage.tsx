@@ -1,17 +1,21 @@
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { api } from '../api'
+import { DropsPanel } from '../components/Drops'
 import { Placeholder } from '../components/Icons'
-import { CATEGORY_LABEL, CLASS_LABEL, newBuildLink } from '../components/labels'
+import { CATEGORY_LABEL, CLASS_LABEL } from '../components/labels'
 import { DamageBars, StatTable } from '../components/StatTable'
+import { StatusButtons } from '../components/StatusButtons'
 import { AsyncView, useAsync } from '../components/ui'
-import { cleanText, computeStats, damageBreakdown } from '../lib/calc'
+import { WikiLink } from '../components/WikiLink'
+import { baseStats, cleanText, damageBreakdown, formatStat } from '../lib/stats'
+import { itemXp } from '../lib/mastery'
+import { useProgress } from '../lib/progress'
 import type { Item } from '../types'
 
 export default function ItemPage() {
   const [params] = useSearchParams()
   const u = params.get('u') ?? ''
   const item = useAsync(() => api.item(u), [u])
-  const builds = useAsync(() => api.builds(u), [u])
 
   return (
     <AsyncView state={item}>
@@ -21,35 +25,21 @@ export default function ItemPage() {
             <ItemHero item={it} />
             <section className="panel">
               <h3>Atributos base</h3>
-              <StatTable rows={computeStats(it, [])} showBase={false} />
+              <StatTable rows={baseStats(it)} />
             </section>
           </aside>
           <div className="workbench">
+            <section className="panel">
+              <h3>Onde conseguir</h3>
+              <DropsPanel uniqueName={it.unique_name} kind="item" />
+            </section>
             {it.kind === 'warframe' && <Abilities item={it} />}
             {it.kind === 'weapon' && (
               <section className="panel">
                 <h3>Dano por tipo</h3>
-                <DamageBars damage={damageBreakdown(it, [])} />
+                <DamageBars damage={damageBreakdown(it)} />
               </section>
             )}
-            <section className="panel">
-              <h3>Builds salvas</h3>
-              <AsyncView state={builds}>
-                {(list) =>
-                  list.length === 0 ? (
-                    <p className="muted">Nenhuma build ainda para {it.name}.</p>
-                  ) : (
-                    <ul className="build-links">
-                      {list.map((b) => (
-                        <li key={b.id}>
-                          <Link to={`/build/${b.id}`}>{b.name}</Link>
-                        </li>
-                      ))}
-                    </ul>
-                  )
-                }
-              </AsyncView>
-            </section>
           </div>
         </div>
       )}
@@ -59,6 +49,8 @@ export default function ItemPage() {
 
 function ItemHero({ item }: { item: Item }) {
   const cls = item.stats.weapon_class as string | undefined
+  const p = useProgress()
+  const maxRank = typeof item.stats.max_rank === 'number' ? item.stats.max_rank : 30
   return (
     <section className="panel item-info">
       <div className="item-art">{item.image ? <img src={item.image} alt={item.name} /> : <Placeholder size={120} />}</div>
@@ -66,14 +58,14 @@ function ItemHero({ item }: { item: Item }) {
       <h1 className="item-name">{item.name}</h1>
       <div className="chips">
         <span className="chip">Maestria {item.mastery_req}</span>
+        <span className="chip">{formatStat(itemXp({ category: item.category, max_rank: maxRank }), 'int')} XP de maestria</span>
         {cls && <span className="chip">{CLASS_LABEL[cls] ?? cls}</span>}
         {item.stats.trigger ? <span className="chip">Gatilho: {String(item.stats.trigger)}</span> : null}
         {item.stats.disposition ? <span className="chip">Disposição de riven: {String(item.stats.disposition)}</span> : null}
       </div>
       {item.description && <p className="muted">{cleanText(item.description)}</p>}
-      <Link className="btn" to={newBuildLink(item.unique_name)}>
-        Montar build
-      </Link>
+      <StatusButtons uniqueName={item.unique_name} status={p.items[item.unique_name]} name={item.name} />
+      <WikiLink name={item.name_en} label="Ver na wiki oficial" className="btn" />
     </section>
   )
 }

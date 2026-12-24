@@ -1,31 +1,21 @@
-import { DAMAGE_LABELS, formatStat, type StatRow } from '../lib/calc'
+import { DAMAGE_LABELS, formatStat, type StatRow } from '../lib/stats'
 
-function delta(row: StatRow) {
-  const diff = row.value - row.base
-  if (Math.abs(diff) < 1e-9) return ''
-  const better = row.lowerIsBetter ? diff < 0 : diff > 0
-  return better ? 'up' : 'down'
-}
-
-/** Atributos agrupados: base (cinza) e final (colorido se mudou). */
-export function StatTable({ rows, showBase = true }: { rows: StatRow[]; showBase?: boolean }) {
-  const groups = [...new Set(rows.map((r) => r.group ?? ''))]
+/** Atributos base agrupados (Sobrevivência, Dano, Uso...). */
+export function StatTable({ rows }: { rows: StatRow[] }) {
+  const groups = [...new Set(rows.map((r) => r.group))]
   return (
     <table className="stats">
       <tbody>
         {groups.map((g) => [
-          g && (
-            <tr key={`g-${g}`}>
-              <th colSpan={3}>{g}</th>
-            </tr>
-          ),
+          <tr key={`g-${g}`}>
+            <th colSpan={2}>{g}</th>
+          </tr>,
           ...rows
-            .filter((r) => (r.group ?? '') === g)
+            .filter((r) => r.group === g)
             .map((r) => (
               <tr key={r.key}>
                 <td>{r.label}</td>
-                {showBase && <td className="base">{formatStat(r.base, r.format)}</td>}
-                <td className={`v ${delta(r)}`}>{formatStat(r.value, r.format)}</td>
+                <td className="v">{formatStat(r.value, r.format)}</td>
               </tr>
             )),
         ])}
