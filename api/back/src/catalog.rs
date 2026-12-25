@@ -71,6 +71,8 @@ pub struct Catalog {
     base: String,
     cache: Mutex<HashMap<String, (Instant, Arc<Snapshot>)>>,
     drops: Mutex<HashMap<String, CachedDrops>>,
+    /// Itens que dão maestria, por idioma.
+    mastery: Mutex<HashMap<String, (Instant, Arc<Value>)>>,
 }
 
 impl Catalog {
@@ -83,6 +85,7 @@ impl Catalog {
             base: base.trim_end_matches('/').to_string(),
             cache: Mutex::new(HashMap::new()),
             drops: Mutex::new(HashMap::new()),
+            mastery: Mutex::new(HashMap::new()),
         }
     }
 
@@ -143,25 +146,50 @@ impl Catalog {
         Ok(snap)
     }
 
+    /// Tudo que dá maestria, com o update e as regiões de cada item.
+    pub async fn mastery(&self, locale: &str) -> Result<Arc<Value>, CatalogError> {
+        let locale = clean_locale(locale);
+        let mut cache = self.mastery.lock().await;
+        if let Some((at, hit)) = cache.get(&locale)
+            && at.elapsed() < TTL
+        {
+            return Ok(hit.clone());
+        }
+        let url = format!("{}/mastery?locale={locale}", self.base);
+        let body: Arc<Value> = Arc::new(self.get(&url).await?);
+        // sem itens ou updates = ainda sincronizando: tenta de novo na próxima
+        let filled = |k: &str| body[k].as_array().is_some_and(|a| !a.is_empty());
+        if filled("items") && filled("updates") {
+            cache.insert(locale, (Instant::now(), body.clone()));
+        }
+        Ok(body)
+    }
+
     async fn page(&self, path: &str, locale: &str) -> Result<Vec<Value>, CatalogError> {
-        // locale vem do próprio código/rotas (en, pt...): só letras
-        let locale: String = locale
-            .chars()
-            .filter(char::is_ascii_alphabetic)
-            .take(5)
-            .collect();
+        let locale = clean_locale(locale);
         let url = format!("{}/{path}?locale={locale}&limit={PAGE}", self.base);
-        let res = self
-            .http
-            .get(&url)
+        let page: Page = self.get(&url).await?;
+        Ok(page.items)
+    }
+
+    async fn get<T: serde::de::DeserializeOwned>(&self, url: &str) -> Result<T, CatalogError> {
+        self.http
+            .get(url)
             .send()
             .await
             .and_then(|r| r.error_for_status())
-            .map_err(|e| CatalogError::Unavailable(e.to_string()))?;
-        let page: Page = res
+            .map_err(|e| CatalogError::Unavailable(e.to_string()))?
             .json()
             .await
-            .map_err(|e| CatalogError::Unavailable(e.to_string()))?;
-        Ok(page.items)
+            .map_err(|e| CatalogError::Unavailable(e.to_string()))
     }
+}
+
+/// O locale vem da query string e vai para a URL: só letras.
+fn clean_locale(locale: &str) -> String {
+    locale
+        .chars()
+        .filter(char::is_ascii_alphabetic)
+        .take(5)
+        .collect()
 }

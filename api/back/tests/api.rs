@@ -186,6 +186,43 @@ async fn drops_vem_do_data_warframe_e_ficam_em_cache(_: PgPoolOptions, opts: PgC
 }
 
 #[sqlx::test(migrations = false)]
+async fn maestria_repassa_o_idioma_e_so_guarda_resposta_completa(
+    _: PgPoolOptions,
+    opts: PgConnectOptions,
+) {
+    let de = MockServer::start().await;
+    let body = |updates: Value| {
+        ResponseTemplate::new(200).set_body_json(json!({
+            "updates": updates,
+            "items": [{ "name": "Brysko", "update": "45", "regions": ["tau"] }]
+        }))
+    };
+    let on = || {
+        Mock::given(method("GET"))
+            .and(path("/mastery"))
+            .and(query_param("locale", "en"))
+    };
+    // a wiki ainda não foi lida: não fica em cache
+    on().respond_with(body(json!([])))
+        .up_to_n_times(1)
+        .mount(&de)
+        .await;
+    on().respond_with(body(json!([{ "id": "45", "name": "Warframe: Tau" }])))
+        .expect(1)
+        .mount(&de)
+        .await;
+    let app = app(opts, &de.uri()).await;
+    let (status, first) = call(&app, "GET", "/api/mastery?locale=en", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(first["updates"], json!([]));
+    for _ in 0..2 {
+        let (_, b) = call(&app, "GET", "/api/mastery?locale=en", None).await;
+        assert_eq!(b["updates"][0]["name"], "Warframe: Tau");
+        assert_eq!(b["items"][0]["regions"], json!(["tau"]));
+    }
+}
+
+#[sqlx::test(migrations = false)]
 async fn data_warframe_fora_do_ar_vira_502(_: PgPoolOptions, opts: PgConnectOptions) {
     let app = app(opts, "http://127.0.0.1:9").await;
     let (status, body) = call(&app, "GET", "/api/arsenal", None).await;

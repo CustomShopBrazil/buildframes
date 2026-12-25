@@ -35,7 +35,8 @@ pub fn router(state: AppState) -> Router {
                 .route("/arsenal", get(arsenal))
                 .route("/items/{*unique_name}", get(item))
                 .route("/mods", get(mods))
-                .route("/drops", get(drops)),
+                .route("/drops", get(drops))
+                .route("/mastery", get(mastery)),
         )
         .with_state(state)
 }
@@ -157,6 +158,15 @@ async fn mods(
     Ok(Json(
         collection::mods(&snap.mods).into_iter().cloned().collect(),
     ))
+}
+
+/// `GET /api/mastery`: tudo que dá maestria, com o update e as regiões de cada item.
+async fn mastery(
+    State(s): State<AppState>,
+    Query(p): Query<LocaleParam>,
+) -> ApiResult<Json<Value>> {
+    let found = s.catalog.mastery(p.get()).await?;
+    Ok(Json((*found).clone()))
 }
 
 #[derive(Deserialize)]
