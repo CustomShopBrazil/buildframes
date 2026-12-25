@@ -157,9 +157,9 @@ impl Catalog {
         }
         let url = format!("{}/mastery?locale={locale}", self.base);
         let body: Arc<Value> = Arc::new(self.get(&url).await?);
-        // sem itens ou updates = ainda sincronizando: tenta de novo na próxima
+        // sem itens, updates ou missões = ainda sincronizando: tenta de novo na próxima
         let filled = |k: &str| body[k].as_array().is_some_and(|a| !a.is_empty());
-        if filled("items") && filled("updates") {
+        if filled("items") && filled("updates") && filled("nodes") {
             cache.insert(locale, (Instant::now(), body.clone()));
         }
         Ok(body)
