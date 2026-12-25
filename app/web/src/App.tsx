@@ -6,6 +6,7 @@ import Arsenal from './pages/Arsenal'
 import ItemPage from './pages/ItemPage'
 import Mastery from './pages/Mastery'
 import ModsCollection from './pages/ModsCollection'
+import Regions from './pages/Regions'
 
 export default function App() {
   useLang() // trocar o idioma renderiza o app todo de novo
@@ -22,6 +23,7 @@ export default function App() {
           <NavLink to="/" end>
             {t('Maestria', 'Mastery')}
           </NavLink>
+          <NavLink to="/regions">{t('Regiões', 'Regions')}</NavLink>
           <NavLink to="/mods">Mods</NavLink>
           <NavLink to="/arsenal">Arsenal</NavLink>
         </nav>
@@ -32,6 +34,7 @@ export default function App() {
       <main>
         <Routes>
           <Route path="/" element={<Mastery />} />
+          <Route path="/regions" element={<Regions />} />
           <Route path="/mods" element={<ModsCollection />} />
           <Route path="/arsenal" element={<Arsenal />} />
           <Route path="/item" element={<ItemPage />} />

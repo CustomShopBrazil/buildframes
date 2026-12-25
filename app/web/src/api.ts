@@ -1,5 +1,5 @@
 import { getLang } from './lib/i18n'
-import type { ArsenalItem, Category, Drops, Item, Mod } from './types'
+import type { ArsenalItem, Category, Drops, Item, MasteryCatalog, Mod } from './types'
 
 export type Health = { status: string; version: string }
 
@@ -42,6 +42,8 @@ export const api = {
   item: (uniqueName: string) => request<Item>(`/items${uniqueName}${locale()}`),
   /** Todos os mods colecionáveis (um por nome). */
   allMods: () => request<Mod[]>(`/mods${locale()}`),
+  /** Tudo que dá maestria, com update e regiões. Traz os dois nomes, como o arsenal. */
+  mastery: () => request<MasteryCatalog>('/mastery'),
   /** Onde cai um warframe, arma (e suas partes) ou mod. */
   drops: (uniqueName: string) => request<Drops>(`/drops?for=${q(uniqueName)}`),
   /** Onde cai algo pelo nome em inglês da tabela (ex.: uma relíquia). */

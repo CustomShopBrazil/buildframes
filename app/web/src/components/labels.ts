@@ -8,11 +8,22 @@ export const CATEGORIES: { id: Category; label: Text }[] = [
   { id: 'melee', label: ['Corpo a corpo', 'Melee'] },
 ]
 
-const CATEGORY_LABEL: Record<Category, Text> = {
+const CATEGORY_LABEL: Record<string, Text> = {
   warframe: ['Warframe', 'Warframe'],
   primary: ['Primária', 'Primary'],
   secondary: ['Secundária', 'Secondary'],
   melee: ['Corpo a corpo', 'Melee'],
+  // só na página de regiões
+  pet: ['Companheiro', 'Companion'],
+  companion: ['Arma de companheiro', 'Companion weapon'],
+  archwing: ['Archwing', 'Archwing'],
+  archgun: ['Arma de Archwing', 'Arch-gun'],
+  archmelee: ['Arma branca de Archwing', 'Arch-melee'],
+  necramech: ['Necramech', 'Necramech'],
+  zaw: ['Zaw', 'Zaw'],
+  kitgun: ['Kitgun', 'Kitgun'],
+  amp: ['Amp', 'Amp'],
+  kdrive: ['K-Drive', 'K-Drive'],
 }
 
 const CLASS_LABEL: Record<string, Text> = {
@@ -24,7 +35,7 @@ const CLASS_LABEL: Record<string, Text> = {
   melee: ['Corpo a corpo', 'Melee'],
 }
 
-export const categoryLabel = (c: Category) => tr(CATEGORY_LABEL[c])
+export const categoryLabel = (c: string) => (CATEGORY_LABEL[c] ? tr(CATEGORY_LABEL[c]) : c)
 /** Classe da arma; sem tradução, mostra o valor da DE. */
 export const classLabel = (c: string) => (CLASS_LABEL[c] ? tr(CLASS_LABEL[c]) : c)
 

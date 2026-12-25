@@ -26,6 +26,23 @@ export type ArsenalItem = {
   max_rank: number | null
 }
 
+/** Item de `GET /api/mastery`: tudo que dá maestria, não só o que o arsenal lista. */
+export type MasteryItem = Omit<ArsenalItem, 'category'> & {
+  category: string
+  /** XP de maestria no rank máximo. */
+  mastery_xp: number
+  /** Tem página de atributos (`/item`). */
+  buildable: boolean
+  /** Id em `updates`; `null` = a wiki não informa. */
+  update: string | null
+  /** Ver `lib/regions.ts`. */
+  regions: string[]
+}
+
+export type GameUpdate = { id: string; name: string; number: string; released: string }
+
+export type MasteryCatalog = { updates: GameUpdate[]; items: MasteryItem[] }
+
 export type Ability = { unique_name: string; name: string; description: string }
 
 export type Item = {

@@ -1,50 +1,21 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
 import { api } from '../api'
 import { Backup } from '../components/Backup'
-import { Drawer } from '../components/Drawer'
-import { DropsPanel } from '../components/Drops'
-import { Placeholder } from '../components/Icons'
-import { CATEGORIES, categoryLabel, classLabel, itemLink } from '../components/labels'
-import { StatusButtons } from '../components/StatusButtons'
+import { CATEGORIES } from '../components/labels'
+import { ItemDrawer, MasteryCard } from '../components/MasteryCard'
 import { AsyncView, useAsync } from '../components/ui'
-import { WikiLink } from '../components/WikiLink'
-import { t, tr, useLang, type Text } from '../lib/i18n'
-import { byName, displayName, matchesName } from '../lib/names'
+import { t, tr, useLang } from '../lib/i18n'
+import { byName, matchesName } from '../lib/names'
 import { formatStat } from '../lib/stats'
 import { itemXp, rankFromXp } from '../lib/mastery'
-import { progress, useProgress, type Progress } from '../lib/progress'
+import { progress, useProgress } from '../lib/progress'
+import { STATUS_FILTERS, matchesStatus, type StatusFilter } from '../lib/statusFilter'
 import type { ArsenalItem, Category } from '../types'
-
-type StatusFilter = 'todo' | 'missing' | 'leveling' | 'mastered' | 'all'
-
-const STATUS_FILTERS: { id: StatusFilter; label: Text }[] = [
-  { id: 'todo', label: ['Falta mestrar', 'To master'] },
-  { id: 'missing', label: ['Não tenho', 'Not owned'] },
-  { id: 'leveling', label: ['Tenho, falta mestrar', 'Owned, to master'] },
-  { id: 'mastered', label: ['Mestrados', 'Mastered'] },
-  { id: 'all', label: ['Todos', 'All'] },
-]
 
 type Sort = 'name' | 'mr' | 'xp'
 
 const PAGE = 120
 const int = (n: number) => formatStat(n, 'int')
-
-function matches(filter: StatusFilter, status: Progress['items'][string] | undefined) {
-  switch (filter) {
-    case 'todo':
-      return status !== 'mastered'
-    case 'missing':
-      return status === undefined
-    case 'leveling':
-      return status === 'owned'
-    case 'mastered':
-      return status === 'mastered'
-    default:
-      return true
-  }
-}
 
 export default function Mastery() {
   const all = useAsync(() => api.arsenal(), [])
@@ -104,7 +75,7 @@ function MasteryBoard({ items }: { items: ArsenalItem[] }) {
         .filter(
           (i) =>
             (category === 'all' || i.category === category) &&
-            matches(filter, p.items[i.unique_name]) &&
+            matchesStatus(filter, p.items[i.unique_name]) &&
             (!q || matchesName(i, q)),
         )
         .sort((a, b) =>
@@ -251,31 +222,16 @@ function MasteryBoard({ items }: { items: ArsenalItem[] }) {
           <div className="panel empty">{filter === 'todo' ? t('Tudo mestrado aqui. 🎉', 'Everything here is mastered. 🎉') : t('Nada encontrado.', 'Nothing found.')}</div>
         ) : (
           <div className="grid-items mastery-grid">
-            {visible.slice(0, limit).map((i) => {
-              const st = p.items[i.unique_name]
-              const locked = p.mr != null && i.mastery_req > p.mr
-              return (
-                <div
-                  key={i.unique_name}
-                  className={['item-card', 'mastery-card', st ?? 'missing'].join(' ')}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`${t('Detalhes de', 'Details for')} ${displayName(i)}`}
-                  onClick={() => setOpen(i)}
-                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setOpen(i))}
-                >
-                  {st === 'mastered' && <span className="badge done">{t('Mestrado', 'Mastered')}</span>}
-                  {locked && <span className="badge lock">MR {i.mastery_req}</span>}
-                  <div className="thumb">{i.image ? <img src={i.image} alt="" loading="lazy" /> : <Placeholder />}</div>
-                  <div className="name">{displayName(i)}</div>
-                  <div className="meta">
-                    {categoryLabel(i.category)} · {int(itemXp(i))} XP
-                  </div>
-                  <StatusButtons uniqueName={i.unique_name} status={st} name={displayName(i)} />
-                  <WikiLink name={i.name_en} />
-                </div>
-              )
-            })}
+            {visible.slice(0, limit).map((i) => (
+              <MasteryCard
+                key={i.unique_name}
+                item={i}
+                xp={itemXp(i)}
+                status={p.items[i.unique_name]}
+                mr={p.mr}
+                onOpen={() => setOpen(i)}
+              />
+            ))}
           </div>
         )}
         {visible.length > limit && (
@@ -285,48 +241,7 @@ function MasteryBoard({ items }: { items: ArsenalItem[] }) {
         )}
       </div>
 
-      {open && <ItemDrawer item={open} status={p.items[open.unique_name]} mr={p.mr} onClose={() => setOpen(null)} />}
+      {open && <ItemDrawer item={open} xp={itemXp(open)} status={p.items[open.unique_name]} mr={p.mr} onClose={() => setOpen(null)} />}
     </div>
-  )
-}
-
-function ItemDrawer({
-  item,
-  status,
-  mr,
-  onClose,
-}: {
-  item: ArsenalItem
-  status: Progress['items'][string] | undefined
-  mr: number | null
-  onClose: () => void
-}) {
-  return (
-    <Drawer title={displayName(item)} onClose={onClose}>
-      <div className="drawer-head">
-        <div className="thumb">{item.image ? <img src={item.image} alt="" /> : <Placeholder size={90} />}</div>
-        <div>
-          <div className="kicker">
-            {categoryLabel(item.category)}
-            {item.weapon_class ? ` · ${classLabel(item.weapon_class)}` : ''}
-          </div>
-          <h2>{displayName(item)}</h2>
-          <div className="chips">
-            <span className={`chip${mr != null && item.mastery_req > mr ? ' warn' : ''}`}>MR {item.mastery_req}</span>
-            <span className="chip">{int(itemXp(item))} {t('XP de maestria', 'mastery XP')}</span>
-            <span className="chip">Rank {item.max_rank ?? 30}</span>
-          </div>
-          <StatusButtons uniqueName={item.unique_name} status={status} name={displayName(item)} />
-        </div>
-      </div>
-      <h3>{t('Onde conseguir', 'Where to get it')}</h3>
-      <DropsPanel uniqueName={item.unique_name} kind="item" />
-      <div className="actions drawer-actions">
-        <Link className="btn ghost" to={itemLink(item.unique_name)}>
-          {t('Ver atributos', 'View stats')}
-        </Link>
-        <WikiLink name={item.name_en} label={t('Abrir na wiki', 'Open on the wiki')} className="btn ghost" />
-      </div>
-    </Drawer>
   )
 }
