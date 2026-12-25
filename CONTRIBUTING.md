@@ -1,140 +1,142 @@
-# Contribuindo com o Tennos Path
+# Contributing to Tennos Path
 
-## Ambiente
+Documentation, commit messages and pull requests are written in **English**.
 
-Veja o [README](README.md#começando) para subir o projeto. Depois de clonar,
-instale o git hook que valida as mensagens de commit:
+## Setup
+
+See the [README](README.md#getting-started) to run the project. After cloning, install
+the git hook that validates commit messages:
 
 ```bash
-mise install            # inclui o cocogitto, usado pelo hook
-mise run hooks:install  # cria .git/hooks/commit-msg
+mise install            # includes cocogitto, used by the hook
+mise run hooks:install  # creates .git/hooks/commit-msg
 ```
 
-O hook fica em `.git/hooks/`, que não é versionado. Por isso **cada pessoa
-precisa rodar `mise run hooks:install` uma vez** no seu clone.
+The hook lives in `.git/hooks/`, which is not versioned. That is why **each person
+needs to run `mise run hooks:install` once** in their clone.
 
-## Mensagens de commit — Conventional Commits
+## Commit messages: Conventional Commits
 
-O projeto segue a especificação
-[Conventional Commits 1.0.0](https://www.conventionalcommits.org/pt-br/v1.0.0/).
-Commits fora do padrão são **rejeitados pelo hook**.
+The project follows the
+[Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
+specification. Commits that break the convention are **rejected by the hook**.
 
-### Formato
+### Format
 
 ```
-<tipo>(<escopo>): <descrição>
+<type>(<scope>): <description>
 
-[corpo opcional]
+[optional body]
 
-[rodapé(s) opcional(is)]
+[optional footer(s)]
 ```
 
-- **tipo**: obrigatório, da lista abaixo.
-- **escopo**: opcional, mas recomendado. Precisa ser um dos escopos permitidos.
-- **descrição**: curta, no imperativo e em português, começando com letra
-  minúscula e sem ponto final. Ex.: `adiciona rota de drops`.
+- **type**: required, from the list below.
+- **scope**: optional but recommended. It must be one of the allowed scopes.
+- **description**: short, imperative and in English, starting with a lowercase letter
+  and with no final period. E.g. `add drops route`.
 
-### Tipos
+### Types
 
-| Tipo | Quando usar |
+| Type | When to use |
 |---|---|
-| `feat` | Nova funcionalidade |
-| `fix` | Correção de bug |
-| `docs` | Somente documentação |
-| `style` | Formatação, sem mudança de comportamento |
-| `refactor` | Mudança de código que não corrige bug nem adiciona funcionalidade |
-| `perf` | Melhoria de desempenho |
-| `test` | Adiciona ou corrige testes |
-| `build` | Sistema de build ou dependências (Cargo, npm) |
-| `ci` | Pipelines de CI/CD |
-| `chore` | Tarefas de manutenção que não entram nas outras categorias |
-| `revert` | Desfaz um commit anterior |
+| `feat` | New feature |
+| `fix` | Bug fix |
+| `docs` | Documentation only |
+| `style` | Formatting, with no behavior change |
+| `refactor` | Code change that neither fixes a bug nor adds a feature |
+| `perf` | Performance improvement |
+| `test` | Adds or fixes tests |
+| `build` | Build system or dependencies (Cargo, npm) |
+| `ci` | CI/CD pipelines |
+| `chore` | Maintenance that does not fit the other categories |
+| `revert` | Reverts an earlier commit |
 
-### Escopos
+### Scopes
 
-Os escopos permitidos ficam em [`cog.toml`](cog.toml), um por área do repositório:
+The allowed scopes are in [`cog.toml`](cog.toml), one per area of the repository:
 
-| Escopo | Área |
+| Scope | Area |
 |---|---|
 | `web` | `app/web` (front) |
 | `back` | `api/back` (API) |
-| `data-warframe` | `api/data_warframe` (dados oficiais da DE) |
-| `infra` | `docker-compose.yml`, `mise.toml`, `scripts/`, `.github/` |
+| `data-warframe` | `api/data_warframe` (DE's official data) |
+| `infra` | `docker-compose.yml`, `mise.toml`, `scripts/`, `.github/`, `deploy/` |
 | `docs` | `docs/`, `README.md`, `CONTRIBUTING.md` |
-| `deps` | Atualização de dependências |
+| `deps` | Dependency updates |
 
-Ao criar um novo serviço (ex.: `api/catalogo`), adicione o escopo dele no
-`cog.toml` no mesmo PR. Se o commit mexe em várias áreas, omita o escopo ou,
-melhor, divida-o em commits menores.
+When you create a new service (e.g. `api/catalog`), add its scope to `cog.toml` in the
+same PR. If a commit touches several areas, leave the scope out or, better, split it
+into smaller commits.
 
-### Mudanças incompatíveis
+### Breaking changes
 
-Use `!` depois do tipo/escopo e/ou o rodapé `BREAKING CHANGE:`:
-
-```
-feat(back)!: renomeia campo health para hp em /api/warframes
-
-BREAKING CHANGE: clientes devem ler `hp` em vez de `health`.
-```
-
-### Exemplos
+Use `!` after the type/scope and/or the `BREAKING CHANGE:` footer:
 
 ```
-feat(back): adiciona rota GET /api/drops
-fix(web): corrige ordenação da tabela de warframes
-docs: documenta variáveis de SMTP
-build(deps): atualiza axum para 0.8.10
-refactor(back): extrai rotas de warframes para módulo próprio
-chore(infra): atualiza imagem do postgres para 18.8
+feat(back)!: rename health field to hp in /api/warframes
+
+BREAKING CHANGE: clients must read `hp` instead of `health`.
 ```
 
-Mensagens que o hook rejeita:
+### Examples
 
 ```
-adicionei coisas              # sem tipo
-feat: Adiciona rota.          # maiúscula e ponto final (estilo, revise)
-feat(api): adiciona rota      # escopo "api" não está no cog.toml
+feat(back): add GET /api/drops route
+fix(web): fix warframes table sorting
+docs: document SMTP variables
+build(deps): update axum to 0.8.10
+refactor(back): extract warframes routes to their own module
+chore(infra): update postgres image to 18.8
 ```
 
-> O hook valida o **formato**, o **tipo** e o **escopo**. Maiúsculas e ponto
-> final na descrição não são barrados automaticamente, mas devem ser evitados.
+Messages to avoid:
 
-### Validar sem commitar
+```
+added stuff              # no type: rejected
+feat(api): add route     # the "api" scope is not in cog.toml: rejected
+feat: Add route.         # uppercase and final period: accepted, but bad style
+```
+
+> The hook validates the **format**, the **type** and the **scope**. Uppercase letters
+> and a final period in the description are not blocked automatically.
+
+### Validate without committing
 
 ```bash
-cog verify "feat(back): adiciona rota de drops"
+cog verify "feat(back): add drops route"
 ```
 
-Merges (`Merge branch ...`) e commits `fixup!`/`squash!` são ignorados pela
-validação.
+Merges (`Merge branch ...`) and `fixup!`/`squash!` commits are skipped by the
+validation.
 
-## Antes de abrir um PR
+## Before opening a PR
 
-Rode localmente o mesmo que as pipelines vão rodar:
+Run locally what the pipelines will run:
 
 ```bash
-mise run check   # fmt, lint e build
-mise run tests   # testes do back e do front
-mise run audit   # dependências vulneráveis
+mise run check   # fmt, lint and build
+mise run tests   # back and front tests
+mise run audit   # vulnerable dependencies
 ```
 
-PRs para `master` e `stage` passam pelas pipelines **CI**, **Audit** e
-**Coverage**, e cada uma comenta o resultado no PR. Código novo deve vir com
-testes. Veja [docs/qualidade.md](docs/qualidade.md).
+PRs to `master` and `stage` go through the **CI**, **Audit** and **Coverage**
+pipelines, and each one posts its result on the PR. New code should come with tests.
+See [docs/quality.md](docs/quality.md).
 
-## Variáveis de ambiente
+## Environment variables
 
-- O `mise.toml` guarda só os **valores padrão do projeto**, iguais para todo mundo.
-- Para uma configuração só sua (outra porta, uma chave de API real...), crie um
-  **`.env` na raiz** a partir do `.env-example`. As variáveis dele **sobrescrevem**
-  as do `mise.toml`, e o arquivo nunca vai para o git.
-- Não commite alterações no `mise.toml` que só fazem sentido na sua máquina.
+- `mise.toml` only holds the **project defaults**, the same for everyone.
+- For a setting that is only yours (another port, a real API key...), create a
+  **`.env` in the root** from `.env-example`. Its variables **override** the ones in
+  `mise.toml`, and the file never goes to git.
+- Don't commit changes to `mise.toml` that only make sense on your machine.
 
-Detalhes em [docs/variaveis-de-ambiente.md](docs/variaveis-de-ambiente.md).
+Details in [docs/environment-variables.md](docs/environment-variables.md).
 
-## Documentação
+## Documentation
 
-- Mudou arquitetura, pastas ou fluxo de desenvolvimento: atualize
-  [`docs/arquitetura.md`](docs/arquitetura.md).
-- Criou, renomeou ou removeu variável de ambiente: atualize `mise.toml`,
-  `.env-example` e [`docs/variaveis-de-ambiente.md`](docs/variaveis-de-ambiente.md).
+- Changed the architecture, folders or development flow: update
+  [`docs/architecture.md`](docs/architecture.md).
+- Created, renamed or removed an environment variable: update `mise.toml`,
+  `.env-example` and [`docs/environment-variables.md`](docs/environment-variables.md).

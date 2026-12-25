@@ -1,8 +1,7 @@
-# Marca
+# Brand
 
-`logo.png`, `favicon.png` e `apple-touch-icon.png` são a imagem oficial da Lex Prime, do
-PublicExport da DE, recortada e reduzida.
+`logo.png`, `favicon.png` and `apple-touch-icon.png` are the official Lex Prime image,
+from DE's PublicExport, cropped and resized.
 
-**Direitos:** arte do jogo, © Digital Extremes. O site a usa da mesma forma que as imagens
-oficiais de itens: projeto de fã, sem fins comerciais. A licença MIT do repositório não vale
-para ela.
+**Rights:** game art, © Digital Extremes. The site uses it the same way as the official
+item images: a non-commercial fan project. The repository's MIT license does not cover it.

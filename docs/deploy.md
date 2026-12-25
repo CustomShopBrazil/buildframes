@@ -1,13 +1,13 @@
 # Deploy
 
-Produção roda em containers numa VPS. O repositório é público, então **endereço, porta,
-domínio, usuário e chave nunca entram no git**: ficam nos secrets do GitHub.
+Production runs in containers on a VPS. The repository is public, so the **address,
+port, domain, user and key never go to git**: they live in GitHub secrets.
 
 ```mermaid
 flowchart LR
-    U[Navegador] -- HTTPS --> N[nginx do servidor]
+    U[Browser] -- HTTPS --> N[server nginx]
     N -- 127.0.0.1 --> W[web<br/>nginx + front]
-    subgraph "rede interna do Docker (sem portas no servidor)"
+    subgraph "Docker internal network (no ports on the server)"
         W -- /api --> B[back]
         B --> D[data-warframe]
         B --> P[(Postgres 18)]
@@ -17,53 +17,57 @@ flowchart LR
 
 ## Pipeline (`.github/workflows/deploy.yml`)
 
-A cada push na `master`, ou à mão pela aba *Actions*:
+On each push to `master`, or by hand from the *Actions* tab:
 
-1. roda `mise run check` e `mise run tests`;
-2. em paralelo, gera as imagens `tennopath-back`, `tennopath-data` e `tennopath-web` no GHCR,
-   com o hash do commit como tag;
-3. se tudo passou, copia o compose e o `deploy.sh` para a pasta `tennopath` do usuário no
-   servidor e sobe as imagens;
-4. confere o `/api/health` pelo domínio público.
+1. it runs `mise run check` and `mise run tests`;
+2. in parallel, it builds the `tennopath-back`, `tennopath-data` and `tennopath-web`
+   images and pushes them to GHCR, tagged with the commit hash;
+3. if everything passed, it copies the compose file and `deploy.sh` to the user's
+   `tennopath` folder on the server and starts the images;
+4. it checks `/api/health` through the public domain.
 
-Se a versão nova não responder, o `deploy.sh` volta sozinho para a anterior e a pipeline falha.
+If the new version does not respond, `deploy.sh` goes back to the previous one by itself
+and the pipeline fails.
 
 ## Secrets
 
-Ficam no ambiente **`producao`** do repositório (*Settings → Environments*), liberado só para a
-branch `master`. PRs, inclusive de forks, não têm acesso a eles.
+They live in the repository's **`producao`** environment (*Settings → Environments*),
+which only the `master` branch can use. PRs, including the ones from forks, have no
+access to them.
 
-| Secret | O que é |
+| Secret | What it is |
 |---|---|
-| `DEPLOY_HOST` | IP do servidor |
-| `DEPLOY_USER` | usuário do SSH (precisa usar o Docker) |
-| `DEPLOY_SSH_KEY` | chave privada só deste deploy |
-| `DEPLOY_KNOWN_HOSTS` | chave pública do servidor, no formato `servidor ssh-ed25519 AAAA...` |
-| `DEPLOY_PORT` | porta do web em `127.0.0.1` no servidor |
-| `DEPLOY_DOMAIN` | domínio público, sem `https://` |
+| `DEPLOY_HOST` | server IP |
+| `DEPLOY_USER` | SSH user (must be able to use Docker) |
+| `DEPLOY_SSH_KEY` | private key used only by this deploy |
+| `DEPLOY_KNOWN_HOSTS` | server public key, as `servidor ssh-ed25519 AAAA...` (`servidor` is the host alias the workflow uses) |
+| `DEPLOY_PORT` | port of the web container on the server's `127.0.0.1` |
+| `DEPLOY_DOMAIN` | public domain, without `https://` |
 
-A senha do banco e o `DATA_WF_ADMIN_TOKEN` são gerados no primeiro deploy e ficam só no `.env`
-do servidor. Perder esse `.env` é perder o acesso ao banco.
+The database password and `DATA_WF_ADMIN_TOKEN` are generated on the first deploy and
+live only in the server's `.env`. Losing that `.env` means losing access to the database.
 
-## Preparar um servidor (uma vez)
+## Setting up a server (once)
 
-1. Gerar uma chave só para o deploy e pôr a pública no `authorized_keys` do servidor, com a
-   opção `restrict`.
-2. Preencher os secrets acima.
-3. Instalar o [`deploy/nginx-host.conf`](../deploy/nginx-host.conf) no nginx do servidor,
-   trocando `__DOMINIO__`, `__PORTA__` e `__CERTIFICADO__`. Rodar `nginx -t` antes do reload.
+1. Generate a key just for the deploy and add the public one to the server's
+   `authorized_keys`, with the `restrict` option.
+2. Fill in the secrets above.
+3. Install [`deploy/nginx-host.conf`](../deploy/nginx-host.conf) in the server's nginx,
+   replacing its three placeholders: `__DOMINIO__` (domain), `__PORTA__` (port) and
+   `__CERTIFICADO__` (certificate name). Run `nginx -t` before the reload.
 
-## No servidor
+## On the server
 
 ```bash
 cd tennopath
 docker compose -p tennopath -f docker-compose.prod.yml ps            # status
 docker compose -p tennopath -f docker-compose.prod.yml logs -f back  # logs
-./deploy.sh --rollback                                  # volta para a versão anterior
+./deploy.sh --rollback                                  # goes back to the previous version
 docker exec tennopath-db pg_dump -U tennopath tennopath | gzip > backup.sql.gz
 ```
 
-- No primeiro deploy o site abre antes de o catálogo estar pronto: o data-warframe leva cerca
-  de um minuto para baixar os dados.
-- **Migrações não são desfeitas no rollback.** A versão antiga sobe com o banco já migrado, então
-  uma migração não deve apagar nem renomear o que a versão anterior ainda usa.
+- On the first deploy the site opens before the catalog is ready: data-warframe takes
+  about a minute to download the data.
+- **Migrations are not undone by a rollback.** The old version starts with the database
+  already migrated, so a migration must not delete or rename anything the previous
+  version still uses.
