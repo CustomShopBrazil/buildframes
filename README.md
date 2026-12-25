@@ -1,11 +1,25 @@
-# BuildsFrame
+# Tennos Path
 
-Sistema para montar, guardar e comparar builds de **Warframe**.
+Ajuda para quem volta a jogar **Warframe**: o que falta mestrar, quais mods
+faltam e onde conseguir cada um, com os dados oficiais da DE.
 
-O site lista todos os warframes e armas do jogo, com dados oficiais da DE. Em
-cada item dá para montar uma build como no jogo: aura, exilus, 8 slots,
-polaridades (Forma), rank dos mods, capacidade e atributos finais calculados na
-hora. As builds ficam salvas no Postgres.
+- **Maestria:** todos os warframes e armas do jogo. O jogador marca o que tem e o
+  que já mestrou e vê o que falta, o XP de maestria e o MR equivalente.
+- **Regiões e updates:** tudo que dá maestria em cada região (Tau, Höllvania,
+  Zariman...) ou update do jogo, com o que falta em cada um.
+- **Mods:** a coleção inteira. O jogador marca os que tem.
+- **Onde conseguir:** para cada item, parte ou mod, as missões, relíquias,
+  bounties e inimigos da tabela de drops oficial, com as chances. Avisa quando
+  uma relíquia está fora de circulação. Para os itens que não estão na tabela
+  (Mercado, Dojo, Baro, Liches...), mostra o que a wiki oficial diz, com o
+  crédito.
+- **Wiki oficial:** cada item, mod e relíquia tem um link para a página dele na
+  [wiki oficial](https://wiki.warframe.com), para mais detalhes.
+- **Sem login:** o progresso fica salvo no navegador, com exportar e importar
+  para backup.
+
+> O nome técnico `buildsframe` continua no banco, no projeto do Docker e nos
+> pacotes Rust. Isso evita perder os dados de desenvolvimento.
 
 - **Front-end:** React + TypeScript + Vite (`app/web`), roda localmente com `npm`
 - **Back-end:** Rust + Axum (`api/back`), roda localmente com `cargo`
@@ -124,7 +138,7 @@ O projeto usa [Conventional Commits](https://www.conventionalcommits.org/pt-br/v
 ```
 <tipo>(<escopo>): <descrição>
 
-feat(back): adiciona rota de builds
+feat(back): adiciona rota de drops
 fix(web): corrige tabela de warframes
 docs: documenta variáveis de SMTP
 ```

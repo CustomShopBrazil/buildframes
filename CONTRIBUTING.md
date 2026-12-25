@@ -1,4 +1,4 @@
-# Contribuindo com o BuildsFrame
+# Contribuindo com o Tennos Path
 
 ## Ambiente
 
@@ -32,7 +32,7 @@ Commits fora do padrão são **rejeitados pelo hook**.
 - **tipo**: obrigatório, da lista abaixo.
 - **escopo**: opcional, mas recomendado. Precisa ser um dos escopos permitidos.
 - **descrição**: curta, no imperativo e em português, começando com letra
-  minúscula e sem ponto final. Ex.: `adiciona rota de builds`.
+  minúscula e sem ponto final. Ex.: `adiciona rota de drops`.
 
 ### Tipos
 
@@ -80,7 +80,7 @@ BREAKING CHANGE: clientes devem ler `hp` em vez de `health`.
 ### Exemplos
 
 ```
-feat(back): adiciona rota GET /api/builds
+feat(back): adiciona rota GET /api/drops
 fix(web): corrige ordenação da tabela de warframes
 docs: documenta variáveis de SMTP
 build(deps): atualiza axum para 0.8.10
@@ -102,7 +102,7 @@ feat(api): adiciona rota      # escopo "api" não está no cog.toml
 ### Validar sem commitar
 
 ```bash
-cog verify "feat(back): adiciona rota de builds"
+cog verify "feat(back): adiciona rota de drops"
 ```
 
 Merges (`Merge branch ...`) e commits `fixup!`/`squash!` são ignorados pela

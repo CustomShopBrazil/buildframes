@@ -164,7 +164,13 @@ async fn lista_e_busca_warframes_e_armas(_: PgPoolOptions, opts: PgConnectOption
     let (_, body) = get(&app, "/items?category=warframe&q=volt&locale=pt").await;
     let volt = &body["items"][0];
     assert_eq!(volt["name"], "Volt");
+    assert_eq!(volt["name_en"], "Volt");
     assert_eq!(volt["abilities"][0]["name"], "Eletrocussão");
+
+    // nome traduzido para exibir, nome em inglês para a wiki e a tabela de drops
+    let (_, body) = get(&app, "/mods?locale=pt&q=Arch-Arma").await;
+    assert_eq!(body["items"][0]["name"], "Mod Riven: Arch-Arma");
+    assert_eq!(body["items"][0]["name_en"], "Archgun Riven Mod");
     assert!(
         volt["image"]
             .as_str()

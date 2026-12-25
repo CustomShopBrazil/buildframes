@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../api'
 import { Placeholder } from '../components/Icons'
-import { CATEGORIES, CLASS_LABEL, itemLink } from '../components/labels'
+import { CATEGORIES, classLabel, itemLink } from '../components/labels'
 import { AsyncView, useAsync } from '../components/ui'
+import { t, tr } from '../lib/i18n'
+import { byName, displayName, matchesName } from '../lib/names'
 import type { ArsenalItem, Category } from '../types'
 
 export default function Arsenal() {
@@ -17,8 +19,8 @@ export default function Arsenal() {
       <div className="page-head">
         <div>
           <div className="kicker">Arsenal</div>
-          <h1>Escolha o equipamento</h1>
-          <p>Warframes e armas do jogo, atualizados direto dos dados oficiais.</p>
+          <h1>{t('Escolha o equipamento', 'Choose your gear')}</h1>
+          <p>{t('Warframes e armas do jogo, atualizados direto dos dados oficiais.', 'The game’s warframes and weapons, updated straight from the official data.')}</p>
         </div>
       </div>
       <AsyncView state={all}>
@@ -56,8 +58,8 @@ function ArsenalGrid({
   }, [items])
   const q = query.trim().toLowerCase()
   const visible = items
-    .filter((i) => i.category === category && (!q || i.name.toLowerCase().includes(q)))
-    .sort((a, b) => a.name.localeCompare(b.name))
+    .filter((i) => i.category === category && (!q || matchesName(i, q)))
+    .sort(byName)
 
   return (
     <>
@@ -71,7 +73,7 @@ function ArsenalGrid({
               aria-selected={c.id === category}
               onClick={() => onCategory(c.id)}
             >
-              {c.label}
+              {tr(c.label)}
               <small>{counts[c.id] ?? 0}</small>
             </button>
           ))}
@@ -79,14 +81,14 @@ function ArsenalGrid({
         <input
           className="input"
           type="search"
-          placeholder="Buscar pelo nome…"
-          aria-label="Buscar"
+          placeholder={t('Buscar pelo nome…', 'Search by name…')}
+          aria-label={t('Buscar', 'Search')}
           value={query}
           onChange={(e) => onQuery(e.target.value)}
         />
       </div>
       {visible.length === 0 ? (
-        <div className="panel empty">Nada encontrado.</div>
+        <div className="panel empty">{t('Nada encontrado.', 'Nothing found.')}</div>
       ) : (
         <div className="grid-items">
           {visible.map((i) => (
@@ -94,9 +96,9 @@ function ArsenalGrid({
               <div className="thumb">
                 {i.image ? <img src={i.image} alt="" loading="lazy" /> : <Placeholder />}
               </div>
-              <div className="name">{i.name}</div>
+              <div className="name">{displayName(i)}</div>
               <div className="meta">
-                {i.weapon_class ? `${CLASS_LABEL[i.weapon_class] ?? i.weapon_class} · ` : ''}MR {i.mastery_req}
+                {i.weapon_class ? `${classLabel(i.weapon_class)} · ` : ''}MR {i.mastery_req}
               </div>
             </Link>
           ))}

@@ -30,6 +30,9 @@ pub fn export_fixture(export: &str, locale: &str) -> Value {
     serde_json::from_str(text).unwrap()
 }
 
+/// Recorte da tabela de drops oficial, no formato da página real.
+pub const DROPTABLES: &str = include_str!("../fixtures/droptables.html");
+
 pub fn lzma(text: &str) -> Vec<u8> {
     let mut out = Vec::new();
     lzma_rs::lzma_compress(&mut Cursor::new(text.as_bytes()), &mut out).unwrap();
@@ -82,6 +85,20 @@ impl FakeDe {
             .await;
         }
         self.index(locale, &index).await;
+    }
+
+    /// Serve a tabela de drops em `/droptables`; deve ser baixada `downloads` vezes.
+    pub async fn publish_drops(&self, html: &str, downloads: u64) {
+        Mock::given(method("GET"))
+            .and(path("/droptables"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(html))
+            .expect(downloads)
+            .mount(&self.server)
+            .await;
+    }
+
+    pub fn drops_url(&self) -> Option<String> {
+        Some(format!("{}/droptables", self.url()))
     }
 
     async fn index(&self, locale: &str, text: &str) {

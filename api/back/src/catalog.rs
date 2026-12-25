@@ -17,6 +17,17 @@ use tokio::sync::Mutex;
 const TTL: Duration = Duration::from_secs(10 * 60);
 /// Cabe o catálogo inteiro numa página (máximo do data_warframe).
 const PAGE: usize = 2000;
+/// Consultas de drops guardadas em memória (a tabela só muda quando a DE publica).
+const MAX_DROP_CACHE: usize = 4000;
+
+/// O que procurar na tabela de drops.
+#[derive(Debug, Clone, Copy)]
+pub enum DropQuery<'a> {
+    /// uniqueName de um warframe, arma ou mod.
+    For(&'a str),
+    /// Nome exato em inglês, como na tabela (`Axi A1 Relic`).
+    Name(&'a str),
+}
 
 #[derive(Debug)]
 pub enum CatalogError {
@@ -52,10 +63,16 @@ struct Page {
     items: Vec<Value>,
 }
 
+/// Quando a consulta foi feita e a resposta (`None` = item desconhecido).
+type CachedDrops = (Instant, Option<Arc<Value>>);
+
 pub struct Catalog {
     http: reqwest::Client,
     base: String,
     cache: Mutex<HashMap<String, (Instant, Arc<Snapshot>)>>,
+    drops: Mutex<HashMap<String, CachedDrops>>,
+    /// Itens que dão maestria, por idioma.
+    mastery: Mutex<HashMap<String, (Instant, Arc<Value>)>>,
 }
 
 impl Catalog {
@@ -67,7 +84,48 @@ impl Catalog {
                 .expect("cliente HTTP"),
             base: base.trim_end_matches('/').to_string(),
             cache: Mutex::new(HashMap::new()),
+            drops: Mutex::new(HashMap::new()),
+            mastery: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// Onde o item cai, segundo a tabela oficial. `None` = item desconhecido.
+    pub async fn drops(&self, query: DropQuery<'_>) -> Result<Option<Arc<Value>>, CatalogError> {
+        let (key, value) = match query {
+            DropQuery::For(u) => ("for", u),
+            DropQuery::Name(n) => ("name", n),
+        };
+        let cache_key = format!("{key}={value}");
+        if let Some((at, hit)) = self.drops.lock().await.get(&cache_key)
+            && at.elapsed() < TTL
+        {
+            return Ok(hit.clone());
+        }
+        let url = reqwest::Url::parse_with_params(&format!("{}/drops", self.base), [(key, value)])
+            .map_err(|e| CatalogError::Unavailable(e.to_string()))?;
+        let res = self
+            .http
+            .get(url)
+            .send()
+            .await
+            .map_err(|e| CatalogError::Unavailable(e.to_string()))?;
+        let found = if res.status() == reqwest::StatusCode::NOT_FOUND {
+            None
+        } else {
+            let body: Value = res
+                .error_for_status()
+                .map_err(|e| CatalogError::Unavailable(e.to_string()))?
+                .json()
+                .await
+                .map_err(|e| CatalogError::Unavailable(e.to_string()))?;
+            Some(Arc::new(body))
+        };
+        let mut cache = self.drops.lock().await;
+        if cache.len() >= MAX_DROP_CACHE {
+            cache.clear();
+        }
+        cache.insert(cache_key, (Instant::now(), found.clone()));
+        Ok(found)
     }
 
     /// Catálogo no idioma pedido (`en`, `pt`...), da memória ou do data_warframe.
@@ -88,25 +146,50 @@ impl Catalog {
         Ok(snap)
     }
 
+    /// Tudo que dá maestria, com o update e as regiões de cada item.
+    pub async fn mastery(&self, locale: &str) -> Result<Arc<Value>, CatalogError> {
+        let locale = clean_locale(locale);
+        let mut cache = self.mastery.lock().await;
+        if let Some((at, hit)) = cache.get(&locale)
+            && at.elapsed() < TTL
+        {
+            return Ok(hit.clone());
+        }
+        let url = format!("{}/mastery?locale={locale}", self.base);
+        let body: Arc<Value> = Arc::new(self.get(&url).await?);
+        // sem itens ou updates = ainda sincronizando: tenta de novo na próxima
+        let filled = |k: &str| body[k].as_array().is_some_and(|a| !a.is_empty());
+        if filled("items") && filled("updates") {
+            cache.insert(locale, (Instant::now(), body.clone()));
+        }
+        Ok(body)
+    }
+
     async fn page(&self, path: &str, locale: &str) -> Result<Vec<Value>, CatalogError> {
-        // locale vem do próprio código/rotas (en, pt...): só letras
-        let locale: String = locale
-            .chars()
-            .filter(char::is_ascii_alphabetic)
-            .take(5)
-            .collect();
+        let locale = clean_locale(locale);
         let url = format!("{}/{path}?locale={locale}&limit={PAGE}", self.base);
-        let res = self
-            .http
-            .get(&url)
+        let page: Page = self.get(&url).await?;
+        Ok(page.items)
+    }
+
+    async fn get<T: serde::de::DeserializeOwned>(&self, url: &str) -> Result<T, CatalogError> {
+        self.http
+            .get(url)
             .send()
             .await
             .and_then(|r| r.error_for_status())
-            .map_err(|e| CatalogError::Unavailable(e.to_string()))?;
-        let page: Page = res
+            .map_err(|e| CatalogError::Unavailable(e.to_string()))?
             .json()
             .await
-            .map_err(|e| CatalogError::Unavailable(e.to_string()))?;
-        Ok(page.items)
+            .map_err(|e| CatalogError::Unavailable(e.to_string()))
     }
+}
+
+/// O locale vem da query string e vai para a URL: só letras.
+fn clean_locale(locale: &str) -> String {
+    locale
+        .chars()
+        .filter(char::is_ascii_alphabetic)
+        .take(5)
+        .collect()
 }

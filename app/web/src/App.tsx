@@ -1,37 +1,44 @@
 import { NavLink, Route, Routes } from 'react-router'
 import { Logo } from './components/Icons'
+import { LangSwitch } from './components/LangSwitch'
+import { t, useLang } from './lib/i18n'
 import Arsenal from './pages/Arsenal'
-import BuildEditor from './pages/BuildEditor'
-import Builds from './pages/Builds'
 import ItemPage from './pages/ItemPage'
+import Mastery from './pages/Mastery'
+import ModsCollection from './pages/ModsCollection'
+import Regions from './pages/Regions'
 
 export default function App() {
+  useLang() // trocar o idioma renderiza o app todo de novo
   return (
     <div className="shell">
       <header className="topbar">
-        <NavLink to="/" className="brand" aria-label="BuildsFrame">
+        <NavLink to="/" className="brand" aria-label="Tennos Path">
           <Logo />
           <div>
-            BUILDS<span>FRAME</span>
+            TENNOS <span>PATH</span>
           </div>
         </NavLink>
         <nav className="nav">
           <NavLink to="/" end>
-            Arsenal
+            {t('Maestria', 'Mastery')}
           </NavLink>
-          <NavLink to="/builds">Minhas builds</NavLink>
+          <NavLink to="/regions">{t('Regiões', 'Regions')}</NavLink>
+          <NavLink to="/mods">Mods</NavLink>
+          <NavLink to="/arsenal">Arsenal</NavLink>
         </nav>
         <div className="spacer" />
-        <span className="source">Dados oficiais da Digital Extremes</span>
+        <span className="source">{t('Dados oficiais da Digital Extremes', 'Official Digital Extremes data')}</span>
+        <LangSwitch />
       </header>
       <main>
         <Routes>
-          <Route path="/" element={<Arsenal />} />
+          <Route path="/" element={<Mastery />} />
+          <Route path="/regions" element={<Regions />} />
+          <Route path="/mods" element={<ModsCollection />} />
+          <Route path="/arsenal" element={<Arsenal />} />
           <Route path="/item" element={<ItemPage />} />
-          <Route path="/build/new" element={<BuildEditor />} />
-          <Route path="/build/:id" element={<BuildEditor />} />
-          <Route path="/builds" element={<Builds />} />
-          <Route path="*" element={<div className="panel empty">Página não encontrada.</div>} />
+          <Route path="*" element={<div className="panel empty">{t('Página não encontrada.', 'Page not found.')}</div>} />
         </Routes>
       </main>
     </div>

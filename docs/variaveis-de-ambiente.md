@@ -107,8 +107,9 @@ Filtro de logs do back, na sintaxe do
 URL de conexão com o Postgres, no formato
 `postgres://USUARIO:SENHA@HOST:PORTA/BANCO`.
 
-- O back usa o schema **`app`** (tabela `builds`), criado ao subir com as
-  migrações de `api/back/migrations/`.
+- O back usa o schema **`app`**, criado ao subir com as migrações de
+  `api/back/migrations/`. Hoje o schema não tem tabelas: fica reservado para as
+  contas de usuário.
 - Em dev aponta para o Postgres do `docker-compose.yml`.
 - Em produção, para o banco gerenciado ou o servidor de banco. **Contém a senha:
   tratar como secret.** Se o provedor exigir TLS, acrescente `?sslmode=require`.
@@ -144,6 +145,8 @@ Todas são lidas em `src/config.rs`. O `RUST_LOG` também vale para ele.
 | `DATA_WF_SYNC_INTERVAL` | Não | `3h` | Não |
 | `DATA_WF_SYNC_ON_START` | Não | `true` | Não |
 | `DATA_WF_ADMIN_TOKEN` | Não (recomendada em produção) | — | **Sim** |
+| `DATA_WF_DROPS_URL` | Não | `https://www.warframe.com/droptables` | Não |
+| `DATA_WF_WIKI_URL` | Não | `https://wiki.warframe.com` | Não |
 | `DE_ORIGIN_URL` | Não | `https://origin.warframe.com` | Não |
 | `DE_CONTENT_URL` | Não | `https://content.warframe.com` | Não |
 
@@ -164,9 +167,26 @@ O `en` é sempre incluído, porque é a base dos números e das chaves.
 
 De quanto em quanto tempo o serviço verifica se a DE publicou dados novos,
 com sufixo `s`, `m`, `h` ou `d` (ex.: `30m`). Cada verificação baixa só o índice
-(~0,5 KB). Os exports só são baixados quando mudam. Com
+(~0,5 KB) e a página da tabela de drops (~4,6 MB, ver `DATA_WF_DROPS_URL`).
+Os exports só são baixados quando mudam, e os drops só são regravados quando a
+página muda. Com
 `DATA_WF_SYNC_ON_START=false`, a primeira verificação espera um intervalo
 inteiro, o que é útil para subir rápido em dev quando o banco já tem os dados.
+
+### `DATA_WF_DROPS_URL`
+
+Página oficial da tabela de drops da DE. O endereço padrão redireciona para a
+versão atual, num CDN da própria DE. Definida e vazia, o serviço não sincroniza
+drops, e o site mostra "não aparece na tabela" para todos os itens. Mude só em
+testes.
+
+### `DATA_WF_WIKI_URL`
+
+Endereço da WARFRAME Wiki oficial. Dela vem o texto de como conseguir as armas
+que não estão na tabela de drops (ver `docs/data-warframe.md`). Definida e
+vazia, o serviço não consulta a wiki, e o site mostra só a explicação genérica.
+O texto é CC BY-NC-SA 3.0, ou seja, não comercial: desligue se o projeto virar
+comercial.
 
 ### `DATA_WF_ADMIN_TOKEN`
 

@@ -12,6 +12,7 @@ const stat = (stat: string, perRank: number[], unit: Effect['unit'] = 'percent')
 
 export function mod(over: Partial<Mod> & Pick<Mod, 'unique_name' | 'name'>): Mod {
   return {
+    name_en: over.name,
     description: null,
     type: 'PRIMARY',
     compat_name: 'Rifle',
@@ -97,6 +98,7 @@ export const braton: Item = {
   kind: 'weapon',
   category: 'primary',
   name: 'Braton',
+  name_en: 'Braton',
   description: 'Rifle',
   passive: null,
   mastery_req: 0,
@@ -122,6 +124,7 @@ export const volt: Item = {
   kind: 'warframe',
   category: 'warframe',
   name: 'Volt',
+  name_en: 'Volt',
   description: 'Eletricidade',
   passive: 'Cargas elétricas',
   mastery_req: 0,
@@ -130,4 +133,3 @@ export const volt: Item = {
   stats: { health: 270, shield_capacity: 455, armor: 105, energy_max: 100, sprint_speed: 1 },
 }
 
-export const modMap = (...mods: Mod[]) => new Map(mods.map((m) => [m.unique_name, m]))

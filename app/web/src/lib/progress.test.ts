@@ -1,0 +1,91 @@
+import { act, renderHook } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { LEGACY_STORAGE_KEY, STORAGE_KEY, parseProgress, progress, useProgress } from './progress'
+
+const stored = () => JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
+
+describe('progresso no navegador', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    progress.reload()
+  })
+
+  it('grava itens, mods e MR no localStorage', () => {
+    progress.setItem('/Lotus/Powersuits/Volt/Volt', 'mastered')
+    progress.setItem('/Lotus/Weapons/Tenno/Rifle/Rifle', 'owned')
+    progress.setMod('/Lotus/Upgrades/Mods/Rifle/WeaponDamageAmountMod', true)
+    progress.setMr(12)
+    const s = stored()
+    expect(s.items).toEqual({ '/Lotus/Powersuits/Volt/Volt': 'mastered', '/Lotus/Weapons/Tenno/Rifle/Rifle': 'owned' })
+    expect(s.mods).toEqual({ '/Lotus/Upgrades/Mods/Rifle/WeaponDamageAmountMod': true })
+    expect(s.mr).toBe(12)
+    expect(s.updated_at).toBeTruthy()
+
+    progress.setItem('/Lotus/Weapons/Tenno/Rifle/Rifle', null)
+    progress.setMod('/Lotus/Upgrades/Mods/Rifle/WeaponDamageAmountMod', false)
+    expect(Object.keys(stored().items)).toEqual(['/Lotus/Powersuits/Volt/Volt'])
+    expect(stored().mods).toEqual({})
+  })
+
+  it('volta ao recarregar a página', () => {
+    progress.setItem('/Lotus/Powersuits/Volt/Volt', 'owned')
+    progress.reload()
+    expect(progress.get().items['/Lotus/Powersuits/Volt/Volt']).toBe('owned')
+  })
+
+  it('migra o progresso salvo com o nome antigo do site', () => {
+    localStorage.setItem(LEGACY_STORAGE_KEY, JSON.stringify({ version: 1, mr: 7, items: { '/Lotus/A': 'owned' }, mods: {} }))
+    progress.reload()
+    expect(progress.get()).toMatchObject({ mr: 7, items: { '/Lotus/A': 'owned' } })
+    expect(localStorage.getItem(LEGACY_STORAGE_KEY)).toBeNull()
+    expect(stored().mr).toBe(7)
+  })
+
+  it('dado corrompido no navegador vira progresso vazio', () => {
+    localStorage.setItem(STORAGE_KEY, '{quebrado')
+    progress.reload()
+    expect(progress.get().items).toEqual({})
+  })
+
+  it('importa só entradas válidas e recusa arquivo estranho', () => {
+    const p = parseProgress({
+      version: 1,
+      mr: 99,
+      items: { '/Lotus/A': 'mastered', '/Lotus/B': 'talvez', semBarra: 'owned' },
+      mods: { '/Lotus/M': true, '/Lotus/N': 'sim' },
+    })
+    expect(p.items).toEqual({ '/Lotus/A': 'mastered' })
+    expect(p.mods).toEqual({ '/Lotus/M': true })
+    expect(p.mr).toBeNull()
+    expect(() => progress.importJson('{"version":2,"items":{},"mods":{}}')).toThrow()
+    expect(() => progress.importJson('[]')).toThrow()
+
+    progress.importJson(JSON.stringify({ version: 1, mr: 5, items: { '/Lotus/A': 'owned' }, mods: {} }))
+    expect(progress.get()).toMatchObject({ mr: 5, items: { '/Lotus/A': 'owned' } })
+    expect(JSON.parse(progress.exportJson()).items).toEqual({ '/Lotus/A': 'owned' })
+  })
+
+  it('o hook atualiza a tela, inclusive quando outra aba muda', () => {
+    const { result } = renderHook(() => useProgress())
+    act(() => progress.setItem('/Lotus/A', 'owned'))
+    expect(result.current.items).toEqual({ '/Lotus/A': 'owned' })
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mr: null, items: { '/Lotus/B': 'mastered' }, mods: {} }))
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }))
+    })
+    expect(result.current.items).toEqual({ '/Lotus/B': 'mastered' })
+  })
+
+  it('avisa quando o navegador não deixa gravar', () => {
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError')
+    })
+    progress.setMr(3)
+    expect(progress.isPersisted()).toBe(false)
+    expect(progress.get().mr).toBe(3)
+    spy.mockRestore()
+    progress.setMr(4)
+    expect(progress.isPersisted()).toBe(true)
+  })
+})

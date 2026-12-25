@@ -16,11 +16,32 @@ export type Polarity =
 export type ArsenalItem = {
   unique_name: string
   name: string
+  /** Nome em inglês: o da wiki e da tabela de drops. */
+  name_en: string
   category: Category
   image: string | null
   mastery_req: number
   weapon_class: string | null
+  /** Rank máximo (30; 40 nas Kuva/Tenet...). Define o XP de maestria. */
+  max_rank: number | null
 }
+
+/** Item de `GET /api/mastery`: tudo que dá maestria, não só o que o arsenal lista. */
+export type MasteryItem = Omit<ArsenalItem, 'category'> & {
+  category: string
+  /** XP de maestria no rank máximo. */
+  mastery_xp: number
+  /** Tem página de atributos (`/item`). */
+  buildable: boolean
+  /** Id em `updates`; `null` = a wiki não informa. */
+  update: string | null
+  /** Ver `lib/regions.ts`. */
+  regions: string[]
+}
+
+export type GameUpdate = { id: string; name: string; number: string; released: string }
+
+export type MasteryCatalog = { updates: GameUpdate[]; items: MasteryItem[] }
 
 export type Ability = { unique_name: string; name: string; description: string }
 
@@ -29,6 +50,7 @@ export type Item = {
   kind: 'warframe' | 'weapon'
   category: Category
   name: string
+  name_en: string
   description: string | null
   passive: string | null
   mastery_req: number
@@ -54,6 +76,7 @@ export type Effect = {
 export type Mod = {
   unique_name: string
   name: string
+  name_en: string
   description: string | null
   type: string | null
   compat_name: string | null
@@ -68,23 +91,28 @@ export type Mod = {
   effects: Effect[]
 }
 
-export type SlotId = 'aura' | 'exilus' | '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7'
-
-export type SlotState = { mod: string | null; rank: number; polarity: Polarity | null }
-
-export type BuildData = {
-  /** Orokin Reactor/Catalyst instalado: capacidade x2. */
-  reactor: boolean
-  slots: Partial<Record<SlotId, SlotState>>
+/** Uma linha da tabela de drops oficial da DE (nomes em inglês). */
+export type Drop = {
+  section: string
+  source: string
+  detail: string | null
+  item: string
+  rarity: string | null
+  /** % do item quando a fonte dá um drop. */
+  chance: number
+  /** % de a fonte (inimigo) dar um drop dessa tabela. */
+  source_chance: number | null
+  /** Relíquias: ainda cai em alguma missão? `false` = fora de circulação. */
+  relic_available?: boolean | null
 }
 
-export type Build = {
-  id: string
-  name: string
-  item_unique_name: string
-  item_name: string
-  item_category: Category
-  data: BuildData
-  created_at: string
-  updated_at: string
+/** Como conseguir, segundo a wiki oficial (só armas sem drop na tabela da DE). Texto em inglês. */
+export type WikiAcquisition = {
+  title: string
+  url: string
+  paragraphs: string[]
+  license: string
+  source: string
 }
+
+export type Drops = { name: string; items: Drop[]; wiki?: WikiAcquisition | null }

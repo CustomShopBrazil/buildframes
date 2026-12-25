@@ -1,0 +1,241 @@
+import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { api } from '../api'
+import { ItemDrawer, MasteryCard } from '../components/MasteryCard'
+import { categoryLabel } from '../components/labels'
+import { AsyncView, useAsync } from '../components/ui'
+import { t, tr, useLang } from '../lib/i18n'
+import { byName, matchesName } from '../lib/names'
+import { useProgress } from '../lib/progress'
+import { groupByRegion, groupByUpdate, regionLabel, type Group } from '../lib/regions'
+import { formatStat } from '../lib/stats'
+import { STATUS_FILTERS, matchesStatus, type StatusFilter } from '../lib/statusFilter'
+import type { MasteryCatalog, MasteryItem } from '../types'
+
+const PAGE = 120
+const int = (n: number) => formatStat(n, 'int')
+
+export default function Regions() {
+  const all = useAsync(() => api.mastery(), [])
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <div className="kicker">{t('Regiões e updates', 'Regions and updates')}</div>
+          <h1>{t('Maestria por região', 'Mastery by region')}</h1>
+          <p>
+            {t(
+              'Escolha uma região ou um update e veja tudo que dá maestria nele: warframes, armas, companheiros, Archwing, Necramechs e peças modulares.',
+              'Pick a region or an update and see everything in it that gives mastery: warframes, weapons, companions, Archwing, Necramechs and modular parts.',
+            )}
+          </p>
+        </div>
+      </div>
+      <AsyncView state={all}>{(catalog) => <RegionBoard catalog={catalog} />}</AsyncView>
+    </>
+  )
+}
+
+function RegionBoard({ catalog: { items, updates } }: { catalog: MasteryCatalog }) {
+  const p = useProgress()
+  const lang = useLang()
+  // na URL, para dar para voltar e compartilhar a região
+  const [params, setParams] = useSearchParams()
+  const by = params.get('by') === 'update' ? 'update' : 'region'
+  const selected = params.get('g')
+  const [filter, setFilter] = useState<StatusFilter>('todo')
+  const [category, setCategory] = useState('all')
+  const [query, setQuery] = useState('')
+  const [limit, setLimit] = useState(PAGE)
+  const [open, setOpen] = useState<MasteryItem | null>(null)
+
+  const sections = useMemo(
+    () => (by === 'update' ? groupByUpdate(items, updates) : groupByRegion(items)),
+    [by, items, updates, lang],
+  )
+  const everything: Group = { id: 'all', label: t('Tudo', 'Everything'), items }
+  const group = sections.flatMap((s) => s.groups).find((g) => g.id === selected) ?? everything
+  const updateName = useMemo(() => new Map(updates.map((u) => [u.id, u.name])), [updates])
+
+  const go = (nextBy: string, g: string | null) => {
+    setParams({ ...(nextBy === 'update' && { by: nextBy }), ...(g && g !== 'all' && { g }) })
+    setCategory('all')
+    setLimit(PAGE)
+  }
+
+  const categories = [...new Set(group.items.map((i) => i.category))]
+  const q = query.trim().toLowerCase()
+  const visible = group.items
+    .filter(
+      (i) =>
+        (category === 'all' || i.category === category) &&
+        matchesStatus(filter, p.items[i.unique_name]) &&
+        (!q || matchesName(i, q)),
+    )
+    .sort(byName)
+  const left = group.items.filter((i) => p.items[i.unique_name] !== 'mastered')
+  const leftXp = left.reduce((n, i) => n + i.mastery_xp, 0)
+
+  const row = (g: Group) => {
+    const mastered = g.items.filter((i) => p.items[i.unique_name] === 'mastered').length
+    return (
+      <li key={g.id}>
+        <button className="group" aria-pressed={g.id === group.id} onClick={() => go(by, g.id)}>
+          <span>
+            {g.label}
+            {g.hint && <small>{g.hint}</small>}
+          </span>
+          <span className="num">
+            {mastered}/{g.items.length}
+          </span>
+          <span className="bar" aria-hidden="true">
+            <i style={{ width: `${(mastered / g.items.length) * 100}%` }} />
+          </span>
+        </button>
+      </li>
+    )
+  }
+
+  return (
+    <div className="mastery">
+      <aside className="side">
+        <nav className="panel groups" aria-label={t('Regiões e updates', 'Regions and updates')}>
+          <div className="tabs" role="tablist" aria-label={t('Agrupar por', 'Group by')}>
+            <button role="tab" className="tab" aria-selected={by === 'region'} onClick={() => go('region', null)}>
+              {t('Por região', 'By region')}
+            </button>
+            <button role="tab" className="tab" aria-selected={by === 'update'} onClick={() => go('update', null)}>
+              {t('Por update', 'By update')}
+            </button>
+          </div>
+          <div className="group-scroll">
+            <ul>{row(everything)}</ul>
+            {sections.map((s, n) => (
+              <div key={n}>
+                {s.label && <h3>{s.label}</h3>}
+                <ul>{s.groups.map(row)}</ul>
+              </div>
+            ))}
+          </div>
+        </nav>
+      </aside>
+
+      <div className="workbench">
+        <section className="panel group-head" aria-label={t('Resumo', 'Summary')}>
+          <h2>
+            {group.label} {group.hint && <small>{group.hint}</small>}
+          </h2>
+          <p className="muted">
+            {left.length === 0
+              ? t('Tudo mestrado aqui. 🎉', 'Everything here is mastered. 🎉')
+              : t(
+                  `Faltam ${left.length} de ${group.items.length} itens · ${int(leftXp)} XP de maestria`,
+                  `${left.length} of ${group.items.length} items left · ${int(leftXp)} mastery XP`,
+                )}
+          </p>
+        </section>
+        <div className="toolbar">
+          <div className="chips-filter" role="group" aria-label="Status">
+            {STATUS_FILTERS.map((f) => (
+              <button
+                key={f.id}
+                className="chip-btn"
+                aria-pressed={filter === f.id}
+                onClick={() => {
+                  setFilter(f.id)
+                  setLimit(PAGE)
+                }}
+              >
+                {tr(f.label)}
+              </button>
+            ))}
+          </div>
+          <select
+            className="input"
+            value={category}
+            aria-label={t('Categoria', 'Category')}
+            onChange={(e) => {
+              setCategory(e.target.value)
+              setLimit(PAGE)
+            }}
+          >
+            <option value="all">{t('Todas as categorias', 'All categories')}</option>
+            {categories.map((c) => (
+              <option key={c} value={c}>
+                {categoryLabel(c)}
+              </option>
+            ))}
+          </select>
+          <input
+            className="input"
+            type="search"
+            placeholder={t('Buscar pelo nome…', 'Search by name…')}
+            aria-label={t('Buscar', 'Search')}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value)
+              setLimit(PAGE)
+            }}
+          />
+          <span className="muted count">
+            {visible.length} {t('itens', 'items')}
+          </span>
+        </div>
+
+        {visible.length === 0 ? (
+          <div className="panel empty">{t('Nada encontrado com esses filtros.', 'Nothing matches these filters.')}</div>
+        ) : (
+          <div className="grid-items mastery-grid">
+            {visible.slice(0, limit).map((i) => (
+              <MasteryCard
+                key={i.unique_name}
+                item={i}
+                xp={i.mastery_xp}
+                status={p.items[i.unique_name]}
+                mr={p.mr}
+                onOpen={() => setOpen(i)}
+                // o outro lado do cruzamento: na região, o update; no update, a região
+                note={by === 'update' ? i.regions.slice(0, 3).map(regionLabel).join(', ') : updateName.get(i.update ?? '')}
+              />
+            ))}
+          </div>
+        )}
+        {visible.length > limit && (
+          <button className="btn ghost more" onClick={() => setLimit(limit + PAGE)}>
+            {t('Mostrar mais', 'Show more')} ({visible.length - limit})
+          </button>
+        )}
+        <p className="note">
+          {t(
+            'Região: tabela de drops oficial da DE e, para o que não está nela, o texto da ',
+            'Region: DE’s official drop table and, for anything not in it, the text of the ',
+          )}
+          <a href="https://wiki.warframe.com" target="_blank" rel="noopener noreferrer">
+            WARFRAME Wiki
+          </a>{' '}
+          (
+          <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener noreferrer license">
+            CC BY-NC-SA 3.0
+          </a>
+          )
+          {t(
+            ', de onde também vem o update de cada item. O Plexus, o Star Chart e os intrínsecos não entram na lista.',
+            ', which also provides each item’s update. The Plexus, Star Chart and intrinsics are not listed.',
+          )}
+        </p>
+      </div>
+
+      {open && (
+        <ItemDrawer
+          item={open}
+          xp={open.mastery_xp}
+          status={p.items[open.unique_name]}
+          mr={p.mr}
+          stats={open.buildable}
+          chips={[...(open.update ? [updateName.get(open.update) ?? open.update] : []), ...open.regions.map(regionLabel)]}
+          onClose={() => setOpen(null)}
+        />
+      )}
+    </div>
+  )
+}

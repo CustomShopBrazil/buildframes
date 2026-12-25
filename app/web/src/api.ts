@@ -1,4 +1,5 @@
-import type { ArsenalItem, Build, BuildData, Category, Item, Mod } from './types'
+import { getLang } from './lib/i18n'
+import type { ArsenalItem, Category, Drops, Item, MasteryCatalog, Mod } from './types'
 
 export type Health = { status: string; version: string }
 
@@ -30,20 +31,21 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 const q = encodeURIComponent
-
-export type BuildInput = { name: string; item_unique_name: string; data: BuildData }
+/** O back responde em português por padrão. */
+const locale = () => (getLang() === 'en' ? '?locale=en' : '')
 
 export const api = {
   health: () => request<Health>('/health'),
+  /** Sem idioma: só o nome é traduzido, e a resposta já traz os dois (`name` e `name_en`). */
   arsenal: (category?: Category) =>
     request<ArsenalItem[]>(`/arsenal${category ? `?category=${category}` : ''}`),
-  item: (uniqueName: string) => request<Item>(`/items${uniqueName}`),
-  modsFor: (uniqueName: string) => request<Mod[]>(`/mods?for=${q(uniqueName)}`),
-  builds: (item?: string) => request<Build[]>(`/builds${item ? `?item=${q(item)}` : ''}`),
-  build: (id: string) => request<Build>(`/builds/${q(id)}`),
-  createBuild: (input: BuildInput) =>
-    request<Build>('/builds', { method: 'POST', body: JSON.stringify(input) }),
-  updateBuild: (id: string, input: BuildInput) =>
-    request<Build>(`/builds/${q(id)}`, { method: 'PUT', body: JSON.stringify(input) }),
-  deleteBuild: (id: string) => request<void>(`/builds/${q(id)}`, { method: 'DELETE' }),
+  item: (uniqueName: string) => request<Item>(`/items${uniqueName}${locale()}`),
+  /** Todos os mods colecionáveis (um por nome). */
+  allMods: () => request<Mod[]>(`/mods${locale()}`),
+  /** Tudo que dá maestria, com update e regiões. Traz os dois nomes, como o arsenal. */
+  mastery: () => request<MasteryCatalog>('/mastery'),
+  /** Onde cai um warframe, arma (e suas partes) ou mod. */
+  drops: (uniqueName: string) => request<Drops>(`/drops?for=${q(uniqueName)}`),
+  /** Onde cai algo pelo nome em inglês da tabela (ex.: uma relíquia). */
+  dropsByName: (name: string) => request<Drops>(`/drops?name=${q(name)}`),
 }
