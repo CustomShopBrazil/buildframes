@@ -20,7 +20,7 @@ parte ou mod cai). Para as armas que não estão na tabela de drops, busca na
 | Índice (alternativa) | o mesmo caminho em `https://content.warframe.com`, usado se o `origin` falhar (pode estar um pouco desatualizado) |
 | Arquivos de dados | `https://content.warframe.com/PublicExport/Manifest/<arquivo>!00_<hash>` |
 | Tabela de drops | `https://www.warframe.com/droptables`, que redireciona para a página atual num CDN da DE |
-| Como conseguir (complemento) | API da WARFRAME Wiki oficial, `https://wiki.warframe.com/api.php` |
+| Como conseguir e update de lançamento (complemento) | API da WARFRAME Wiki oficial, `https://wiki.warframe.com/api.php` |
 
 O índice é um arquivo de ~0,5 KB, compactado em LZMA, com uma linha por export:
 
@@ -32,8 +32,8 @@ ExportWarframes_en.json!00_-o+iVPTB1PNWoj1nuo00qw
 
 O hash muda sempre que a DE publica uma versão nova daquele arquivo.
 
-**A wiki é só complemento.** Ela entra apenas no texto de aquisição das armas
-sem drop na tabela da DE. Todos os números (atributos, efeitos, chances) vêm da
+**A wiki é só complemento.** Ela entra no texto de aquisição dos itens sem drop
+na tabela da DE e no update em que cada item saiu, que a DE não publica. Todos os números (atributos, efeitos, chances) vêm da
 DE. **Não usamos** warframestat.us, `@wfcd/items` ou qualquer outra fonte de
 terceiros.
 
@@ -91,11 +91,22 @@ seções e **troca a tabela `drops` inteira** (~45 mil linhas).
   em `summary.drops_error`, e uma página sem nenhuma linha reconhecível mantém a
   versão anterior.
 
-**Wiki (armas sem drop):** depois dos drops, o serviço cruza as armas atuais com
-a tabela. As que não têm nenhuma linha (mesma regra do `GET /drops`) são
-procuradas na wiki pelo nome em inglês:
+**Wiki (update de cada item):** `src/wiki_data.rs` lê os módulos de dados da wiki
+(`Module:Weapons/data/*`, `Module:Warframes/data`, `Module:Companions/data` e
+`Module:Version/data`). São tabelas Lua literais; nenhum código é executado. Eles
+só são baixados quando algum tem revisão nova.
+- **Item:** casado pelo nome ou pelo `InternalName` (= `uniqueName` da DE).
+- **Update:** cada versão entra no último update com nome próprio do mesmo número.
+  A 38.5 fica em "Warframe: 1999", e a 31.7 em "Angels of the Zariman". Sem nome
+  próprio, fica "Update 33".
+- **Falhas:** ficam em `summary.wiki_data_error` e mantêm os dados anteriores.
+
+**Wiki (itens sem drop):** depois dos drops, o serviço cruza os itens que dão
+maestria com a tabela. Os que não têm nenhuma linha (mesma regra do `GET /drops`)
+são procurados na wiki pelo nome em inglês. A página dos warframes e companheiros
+guarda o texto em `Nome/Main`:
 1. **Revisões:** uma consulta `action=query&prop=revisions` a cada 50 títulos,
-   só com o id da revisão. São ~8 consultas para as ~370 armas.
+   só com o id da revisão. São poucas consultas para os ~500 itens.
 2. **Só o que mudou:** relê as páginas novas, com revisão nova ou lidas há mais
    de 7 dias. Os 7 dias existem porque parte do texto vem de outras páginas
    (`{{Transclude}}`), que mudam sem mudar a revisão.
@@ -109,9 +120,24 @@ procuradas na wiki pelo nome em inglês:
    (export `wiki_acquisition`). Ao mudar a extração, aumente a versão: tudo é
    relido.
 - **Falhas:** como nos drops, um erro aqui **não derruba** a sincronização. Ele
-  fica em `summary.wiki_error`, e o resumo traz `wiki_pages` (armas com página)
-  e `wiki_fetched` (quantas foram relidas). Sem a tabela de drops, a wiki não é
-  consultada, porque toda arma pareceria "sem drop".
+  fica em `summary.wiki_error`, e o resumo traz `wiki_pages` (itens com página)
+  e `wiki_fetched` (quantas foram relidas). Sem a tabela de drops, essas páginas não
+  são consultadas, porque todo item pareceria "sem drop".
+
+**Regiões:** `src/regions.rs` diz de onde vem cada item que dá maestria e grava em
+`item_regions`. Um item pode ter várias. As regras, em ordem:
+1. **Tabela de drops:** a seção (`tauRewards` → `tau`) ou o começo da fonte
+   (`Höllvania/...` → `hollvania`).
+2. **Sem drop:** palavras-chave no primeiro parágrafo do texto da wiki, sem os
+   pré-requisitos. É uma heurística e pode errar em textos fora do padrão.
+3. **Peças modulares:** o caminho do `uniqueName` indica o vendedor.
+4. `enemies`, `special` e `event` só ficam se não houver um lugar mais específico, e
+   `other` só se não houver pista nenhuma.
+
+**XP de maestria:** `items.mastery_xp` é o total no rank máximo: 200 por rank para
+warframes, companheiros, Archwings, Necramechs e K-Drives, e 100 para as armas. Nas
+modulares, conta só a peça que dá maestria (ponta da Zaw, câmara da Kitgun, prisma do
+Amp...). `NULL` = não dá (armas exaltadas, outras peças).
 
 **Uma sincronização por vez:** o serviço usa um lock do próprio Postgres
 (`pg_try_advisory_lock`). Mesmo com várias instâncias rodando, só uma
@@ -192,6 +218,7 @@ Porta `DATA_WF_PORT` (padrão 8081).
 | GET | `/items`, `/items/{unique_name}` | Warframes e armas (ver abaixo) |
 | GET | `/drops?for={unique_name}` | Onde cai um warframe, arma (com as partes) ou mod |
 | GET | `/drops?name={nome}` | Onde cai algo pelo nome em inglês da tabela, como uma relíquia (`Axi A1 Relic`) |
+| GET | `/mastery?locale=` | Tudo que dá maestria (`items`, com `mastery_xp`, `update` e `regions`) e os updates do jogo (`updates`, do mais novo para o mais antigo) |
 | GET | `/sync/status` | Última execução, última execução com sucesso e hash atual de cada export |
 | POST | `/sync` | Sincroniza agora e devolve o relatório. Responde `409` se já houver uma em andamento. Exige `Authorization: Bearer <DATA_WF_ADMIN_TOKEN>` quando o token está definido. |
 
@@ -319,11 +346,14 @@ A conexão usa `search_path=warframe`, e o schema e as migrações
 | `mods` | Mods normalizados (inglês), com `effects`, `level_stats` e `raw` |
 | `mod_translations` | Nome, descrição, `level_stats` e `effects` por idioma |
 | `mod_sets` | Sets de mods (ex.: Vigilante), com o efeito por número de peças |
-| `items` | Warframes e armas normalizados (inglês), com `stats`, `abilities` e `raw` |
+| `items` | Warframes, armas e companheiros normalizados (inglês), com `stats`, `abilities` e `raw` |
 | `item_translations` | Nome, descrição, passiva e habilidades por idioma |
 | `images` | URL oficial da imagem por `uniqueName` (do `ExportManifest`, ~20 mil) |
 | `drops` | Tabela de drops oficial: seção, fonte, rotação/refinamento, item (inglês) e chances |
-| `wiki_acquisition` | Texto de aquisição da wiki para as armas sem drop: título, URL, revisão lida e parágrafos |
+| `wiki_acquisition` | Texto de aquisição da wiki para os itens sem drop: título, URL, revisão lida e parágrafos |
+| `game_updates` | Updates do jogo: nome, número e data |
+| `wiki_releases` | Update em que cada item saiu, segundo a wiki |
+| `item_regions` | Regiões de onde vem cada item que dá maestria |
 | `sync_runs` | Histórico de sincronizações |
 
 ## Como rodar
@@ -357,6 +387,7 @@ ir para outro programa (`| jq`).
   - wiki (uma wiki falsa com a API do MediaWiki): só as armas sem drop, página
     sem seção de aquisição, revisão nova, extração nova, wiki fora do ar e sem
     tabela de drops;
+  - `GET /mastery`: update pelos módulos da wiki e região pelos drops ou pelo texto;
   - todas as rotas da API.
 
 Os testes de integração precisam do Postgres. `mise run tests` já o sobe antes,

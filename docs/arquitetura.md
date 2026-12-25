@@ -105,6 +105,7 @@ o seu `.gitignore`.
   | Rota | Tela |
   |---|---|
   | `/` | Maestria: o que o jogador tem e já mestrou, o XP e o MR equivalente, e onde cada item cai |
+  | `/regions` | Regiões: tudo que dá maestria, por região ou por update (`?by=update&g=38`) |
   | `/mods` | Coleção de mods: os que o jogador tem e onde cai o que falta |
   | `/arsenal` | Arsenal: warframes, primárias, secundárias e corpo a corpo, com busca |
   | `/item?u=<uniqueName>` | Item: imagem, atributos base, onde conseguir, dano por tipo ou habilidades e o link da wiki |
@@ -117,9 +118,13 @@ o seu `.gitignore`.
     preenchido, os itens que exigem MR maior ficam marcados.
   - **Onde conseguir:** `src/components/Drops.tsx` agrupa os drops por parte e
     junta os refinamentos de cada relíquia. Também avisa quando a relíquia está
-    fora de circulação (vaulted) e mostra onde ela cai. Nas armas que não estão
+    fora de circulação (vaulted) e mostra onde ela cai. Nos itens que não estão
     na tabela, mostra o texto de aquisição da wiki oficial (em inglês), com o
     crédito e a licença CC BY-NC-SA 3.0.
+- **Regiões e updates:** inclui o que a tela de Maestria não conta (companheiros,
+  Archwing, Necramechs e peças modulares). `src/lib/regions.ts` tem os nomes e a
+  ordem das regiões; os ids vêm de `api/data_warframe/src/regions.rs`. Uma região
+  nova no serviço aparece pelo id até ganhar um nome aqui.
 - **Progresso sem login:** `src/lib/progress.ts` guarda tudo no `localStorage`
   do navegador, na chave `tennospath:progress:v1`. A chave antiga
   `buildsframe:progress:v1` é migrada na primeira leitura. O progresso
@@ -130,6 +135,12 @@ o seu `.gitignore`.
   página sem "Relic" (`Lith_V20`). Para isso, o back devolve o `name_en` de cada
   item e mod. O link aparece nos cards, no painel lateral, na página do item e
   em cada relíquia.
+- **Idioma:** os botões PT / EN do topo trocam os textos do site e os que vêm da
+  DE (nomes, descrições, habilidades, efeitos dos mods). `src/lib/i18n.ts` guarda a
+  escolha no `localStorage` (`tennospath:lang`, padrão português), e os textos
+  ficam no próprio componente: `t('Fechar', 'Close')`. `src/lib/names.ts`
+  escolhe o nome do item ou mod no idioma. Com o site em português, a busca
+  também aceita o nome em inglês. Os links da wiki usam sempre o `name_en`.
 - `src/lib/stats.ts`: atributos base, textos do jogo sem as marcações da DE e o
   dreno dos mods.
 - `src/api.ts` concentra as chamadas HTTP, e `src/types.ts` os tipos das
@@ -156,7 +167,7 @@ o seu `.gitignore`.
   tracing, `reqwest` (data_warframe), `sqlx` (Postgres, schema `app`).
 - `src/catalog.rs`: busca warframes, armas e mods no data_warframe e guarda uma
   cópia em memória por 10 minutos, por idioma.
-- `src/collection.rs`: a coleção de mods, com um por nome e sem as versões de
+- `src/collection.rs`: a coleção de mods, com um por nome em inglês e sem as versões de
   iniciante, PvP ou riven.
 - `src/routes.rs`: rotas, todas sob o prefixo `/api`. O schema `app` fica
   reservado para as contas de usuário. A tabela `builds` do antigo editor é
@@ -169,11 +180,12 @@ o seu `.gitignore`.
 | GET | `/api/items/{unique_name}` | Um warframe ou arma, com atributos e habilidades |
 | GET | `/api/mods` | Todos os mods colecionáveis, um por nome (sem PvP, iniciante ou riven) |
 | GET | `/api/drops?for=<unique_name>` | Onde cai o item (com as partes) ou o mod, pela tabela oficial |
+| GET | `/api/mastery` | Tudo que dá maestria, com o update e as regiões de cada item |
 | GET | `/api/drops?name=<nome>` | Onde cai algo pelo nome em inglês, como uma relíquia |
 
 Todas as rotas do catálogo aceitam `locale` (padrão `pt`). Se o data_warframe
-estiver fora do ar, respondem `502`. As consultas de drops também ficam em
-memória por 10 minutos.
+estiver fora do ar, respondem `502`. As consultas de drops e de maestria
+também ficam em memória por 10 minutos.
 
 Logs controlados por `RUST_LOG` (padrão no `mise.toml`: `info,buildsframe_api=debug,data_warframe=debug`).
 
@@ -182,10 +194,11 @@ Logs controlados por `RUST_LOG` (padrão no `mise.toml`: `info,buildsframe_api=d
 - **Stack:** Rust, Axum, Tokio, `reqwest` (download), `lzma-rs` (índice), `sqlx`
   (Postgres, com migrações).
 - **Fontes:** só os endpoints oficiais da DE (PublicExport). Sincroniza os mods
-  (`ExportUpgrades`), os warframes (`ExportWarframes`) e as armas
-  (`ExportWeapons`) em `en` e `pt`, além das imagens (`ExportManifest`) e da
-  tabela de drops (`warframe.com/droptables`). Para as armas sem drop, lê a
-  seção de aquisição da WARFRAME Wiki oficial.
+  (`ExportUpgrades`), os warframes (`ExportWarframes`), as armas
+  (`ExportWeapons`) e os companheiros (`ExportSentinels`) em `en` e `pt`, além das
+  imagens (`ExportManifest`) e da tabela de drops (`warframe.com/droptables`).
+  Para os itens sem drop, lê a seção de aquisição da WARFRAME Wiki oficial, que
+  também informa o update de cada item.
 - **Sincronização:** ao subir e a cada `DATA_WF_SYNC_INTERVAL` (3h). Só baixa um
   export quando o hash dele muda no índice.
 - **Efeitos em números:** cada efeito vira um modelo (`+{0}% Damage`) com os
@@ -200,6 +213,7 @@ Logs controlados por `RUST_LOG` (padrão no `mise.toml`: `info,buildsframe_api=d
 | GET | `/items` | Warframes e armas (`kind`, `category`, `q`, `buildable`, `locale`...) |
 | GET | `/items/{unique_name}` | Um warframe ou arma |
 | GET | `/drops?for=` / `?name=` | Onde cai um item, parte, mod ou relíquia |
+| GET | `/mastery` | Tudo que dá maestria, com update e regiões |
 | GET | `/sync/status` | Última sincronização e hashes |
 | POST | `/sync` | Sincroniza agora |
 

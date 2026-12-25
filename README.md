@@ -5,10 +5,12 @@ faltam e onde conseguir cada um, com os dados oficiais da DE.
 
 - **Maestria:** todos os warframes e armas do jogo. O jogador marca o que tem e o
   que já mestrou e vê o que falta, o XP de maestria e o MR equivalente.
+- **Regiões e updates:** tudo que dá maestria em cada região (Tau, Höllvania,
+  Zariman...) ou update do jogo, com o que falta em cada um.
 - **Mods:** a coleção inteira. O jogador marca os que tem.
 - **Onde conseguir:** para cada item, parte ou mod, as missões, relíquias,
   bounties e inimigos da tabela de drops oficial, com as chances. Avisa quando
-  uma relíquia está fora de circulação. Para as armas que não estão na tabela
+  uma relíquia está fora de circulação. Para os itens que não estão na tabela
   (Mercado, Dojo, Baro, Liches...), mostra o que a wiki oficial diz, com o
   crédito.
 - **Wiki oficial:** cada item, mod e relíquia tem um link para a página dele na
