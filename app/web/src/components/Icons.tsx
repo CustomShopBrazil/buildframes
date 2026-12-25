@@ -1,15 +1,9 @@
 import { t } from '../lib/i18n'
 import type { Polarity } from '../types'
 
-/** Marca do Tennos Path: losango duplo com chanfro (desenho próprio). */
-export function Logo({ size = 28 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <path d="M16 2 30 16 16 30 2 16Z" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M16 8 24 16 16 24 8 16Z" fill="currentColor" opacity="0.25" />
-      <path d="M16 8v16M8 16h16" stroke="currentColor" strokeWidth="1.2" />
-    </svg>
-  )
+/** Marca do Tennos Path: a Lex Prime (arte da DE, ver `public/brand/README.md`). */
+export function Logo({ size = 44 }: { size?: number }) {
+  return <img className="logo" src="/brand/logo.png" width={size} height={size} alt="" />
 }
 
 /** Seta entrando na bandeja (baixar) ou saindo dela (`up`, importar). */
