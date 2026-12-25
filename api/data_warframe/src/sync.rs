@@ -68,6 +68,8 @@ pub struct Summary {
     pub drops_error: Option<String>,
     /// Itens com o update de lançamento lido da wiki (0 = sem mudança).
     pub wiki_releases: u64,
+    /// Missões do mapa lidas da wiki (0 = sem mudança).
+    pub star_chart_nodes: u64,
     pub wiki_data_error: Option<String>,
     /// Pares item–região calculados.
     pub regions: u64,
@@ -277,7 +279,7 @@ impl Syncer {
     /// Update de lançamento de cada item, pelos módulos de dados da wiki. Só os relê
     /// quando algum tem revisão nova.
     async fn sync_wiki_data(&self, wiki: &WikiClient, summary: &mut Summary) -> anyhow::Result<()> {
-        let titles: Vec<String> = [wiki_data::VERSION_MODULE]
+        let titles: Vec<String> = [wiki_data::VERSION_MODULE, wiki_data::MISSION_MODULE]
             .iter()
             .chain(&wiki_data::ITEM_MODULES)
             .map(|t| t.to_string())
@@ -305,17 +307,19 @@ impl Syncer {
             texts.push(text.with_context(|| format!("página {title} sem conteúdo"))?);
         }
         let versions = Versions::parse(&texts[0]);
-        let releases: Vec<_> = texts[1..]
+        let releases: Vec<_> = texts[2..]
             .iter()
             .flat_map(|t| wiki_data::releases(t))
             .collect();
+        let nodes = wiki_data::nodes(&texts[1]);
         // módulo fora do formato esperado: mantém a versão anterior
         anyhow::ensure!(
-            !versions.updates().is_empty() && !releases.is_empty(),
-            "os módulos da wiki não têm nenhum item reconhecível"
+            !versions.updates().is_empty() && !releases.is_empty() && !nodes.is_empty(),
+            "os módulos da wiki não têm nenhum item ou missão reconhecível"
         );
         let mut tx = self.pool.begin().await?;
         summary.wiki_releases = db::replace_releases(&mut tx, &versions, &releases).await?;
+        summary.star_chart_nodes = db::replace_nodes(&mut tx, &nodes).await?;
         let api = format!("{}/api.php", wiki.base());
         db::save_export_hash(&mut tx, WIKI_DATA, NO_LOCALE, &api, &signature).await?;
         tx.commit().await?;

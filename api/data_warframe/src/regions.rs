@@ -188,7 +188,7 @@ pub fn from_text(paragraphs: &[String]) -> BTreeSet<&'static str> {
 
 /// Quem vende as peças modulares, pelo caminho da DE (a wiki não tem o texto delas).
 fn from_path(unique_name: &str) -> Option<&'static str> {
-    const PATHS: [(&str, &str); 7] = [
+    const PATHS: [(&str, &str); 10] = [
         ("/Weapons/Ostron/Melee/ModularMelee0", "cetus"), // Hok
         ("/Weapons/Sentients/OperatorAmplifiers/", "cetus"), // The Quills
         ("/Weapons/Corpus/OperatorAmplifiers/", "fortuna"), // Vox Solaris
@@ -196,6 +196,9 @@ fn from_path(unique_name: &str) -> Option<&'static str> {
         ("/MoaPets/", "fortuna"),                         // Legs
         ("/InfKitGun/", "deimos"),                        // Father
         ("/ZanukaPets/", "sister"),                       // peças caem das Irmãs de Parvos
+        ("/Khora/", "bundled"),                           // Venari
+        ("/Brysko/Hound/", "bundled"),                    // Laika
+        ("/RailJack/DefaultHarness", "quest"),            // Plexus: The Archwing
     ];
     PATHS
         .iter()
