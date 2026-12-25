@@ -16,7 +16,7 @@ pub struct Config {
     pub de_content_url: String,
     /// Página oficial da tabela de drops. Vazio = não sincroniza drops.
     pub drops_url: Option<String>,
-    /// WARFRAME Wiki oficial, para as armas sem drop catalogado. Vazio = não consulta.
+    /// WARFRAME Wiki oficial, para os itens sem drop catalogado. Vazio = não consulta.
     pub wiki_url: Option<String>,
     pub user_agent: String,
 }

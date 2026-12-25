@@ -7,6 +7,7 @@ use serde_json::{Map, Value, json};
 
 pub const KIND_WARFRAME: &str = "warframe";
 pub const KIND_WEAPON: &str = "weapon";
+pub const KIND_COMPANION: &str = "companion";
 
 /// Ordem dos tipos de dano no `damagePerShot` da DE.
 const DAMAGE_TYPES: [&str; 20] = [
@@ -148,14 +149,17 @@ pub struct Ability {
 #[derive(Debug, Clone, Serialize)]
 pub struct Item {
     pub unique_name: String,
-    /// `warframe` ou `weapon`.
+    /// `warframe`, `weapon` ou `companion`.
     pub kind: &'static str,
-    /// warframe, primary, secondary, melee, archwing, necramech, archgun, archmelee, companion, other.
+    /// warframe, primary, secondary, melee, archwing, necramech, archgun, archmelee,
+    /// companion (armas de companheiro), pet (companheiros), zaw, kitgun, amp, kdrive, other.
     pub category: String,
     pub name: String,
     pub description: Option<String>,
     pub passive: Option<String>,
     pub mastery_req: i32,
+    /// XP de maestria no rank máximo; `None` = não dá maestria.
+    pub mastery_xp: Option<i32>,
     /// Dá para montar build (exclui peças de armas modulares, itens especiais etc.).
     pub buildable: bool,
     pub codex_secret: bool,
@@ -195,6 +199,12 @@ pub fn warframe_item(raw: &RawWarframe) -> Item {
         description: raw.description.clone(),
         passive: raw.passive_description.clone(),
         mastery_req: raw.mastery_req,
+        // 200 por rank; o Necramech vai até o 40
+        mastery_xp: match category {
+            "warframe" | "archwing" => Some(6000),
+            "necramech" => Some(8000),
+            _ => None,
+        },
         buildable: category == "warframe",
         codex_secret: raw.codex_secret,
         stats: json!({
@@ -216,6 +226,38 @@ pub fn warframe_item(raw: &RawWarframe) -> Item {
     }
 }
 
+/// Peça de equipamento modular que conta para a maestria: a categoria e o XP por rank.
+/// As outras peças (cabos, travas, motores...) não contam.
+fn modular_part(path: &str) -> Option<(&'static str, i32)> {
+    let has = |s: &str| path.contains(s);
+    if has("/PvPVariant") {
+        None
+    } else if has("/ModularMelee") && has("/Tip") {
+        Some(("zaw", 100))
+    } else if (has("/InfKitGun/") || has("/SUModular")) && has("/Barrel") {
+        Some(("kitgun", 100))
+    } else if has("/OperatorAmplifiers/") && has("Barrel") {
+        Some(("amp", 100))
+    } else if has("/MoaPetHead") || has("/ZanukaPetPartHead") {
+        Some(("pet", 200))
+    } else if has("/HoverboardParts/") && path.ends_with("Deck") {
+        Some(("kdrive", 200))
+    } else {
+        None
+    }
+}
+
+/// XP de maestria por rank (as armas exaltadas, `SpecialItems`, não dão).
+fn weapon_mastery(raw: &RawWeapon, buildable: bool) -> Option<i32> {
+    let counts = buildable
+        || matches!(
+            raw.product_category.as_str(),
+            "SpaceGuns" | "SpaceMelee" | "SentinelWeapons" | "OperatorAmps"
+        )
+        || raw.unique_name.ends_with("/TnGrimoire");
+    counts.then_some(100)
+}
+
 fn weapon_category(raw: &RawWeapon) -> (&'static str, bool) {
     match raw.product_category.as_str() {
         "LongGuns" => ("primary", true),
@@ -225,6 +267,7 @@ fn weapon_category(raw: &RawWeapon) -> (&'static str, bool) {
         "SpaceGuns" => ("archgun", false),
         "SpaceMelee" => ("archmelee", false),
         "SentinelWeapons" => ("companion", false),
+        "OperatorAmps" => ("amp", false),
         _ => ("other", false),
     }
 }
@@ -283,6 +326,11 @@ pub fn weapon_classes(weapons: &[RawWeapon]) -> HashMap<String, &'static str> {
 
 pub fn weapon_item(raw: &RawWeapon, class: &str) -> Item {
     let (category, buildable) = weapon_category(raw);
+    let max_rank = raw.max_level_cap.unwrap_or(30);
+    let (category, per_rank) = match modular_part(&raw.unique_name) {
+        Some((category, xp)) => (category, Some(xp)),
+        None => (category, weapon_mastery(raw, buildable)),
+    };
     let damage: Map<String, Value> = raw
         .damage_per_shot
         .iter()
@@ -317,7 +365,7 @@ pub fn weapon_item(raw: &RawWeapon, class: &str) -> Item {
     put("wind_up", raw.wind_up);
     stats.insert("damage".into(), Value::Object(damage));
     stats.insert("weapon_class".into(), json!(class));
-    stats.insert("max_rank".into(), json!(raw.max_level_cap.unwrap_or(30)));
+    stats.insert("max_rank".into(), json!(max_rank));
     if let Some(t) = &raw.trigger {
         stats.insert("trigger".into(), json!(t.to_lowercase()));
     }
@@ -333,6 +381,7 @@ pub fn weapon_item(raw: &RawWeapon, class: &str) -> Item {
         description: raw.description.clone(),
         passive: None,
         mastery_req: raw.mastery_req,
+        mastery_xp: per_rank.map(|xp| xp * max_rank),
         buildable,
         codex_secret: raw.codex_secret,
         stats: Value::Object(stats),
@@ -374,6 +423,55 @@ pub fn weapons(raw: &Value) -> Vec<(Item, Value)> {
         .map(|(w, v)| {
             let class = classes.get(&w.unique_name).copied().unwrap_or("other");
             (weapon_item(&w, class), v)
+        })
+        .collect()
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RawCompanion {
+    pub unique_name: String,
+    pub name: String,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub health: f64,
+    #[serde(default)]
+    pub shield: f64,
+    #[serde(default)]
+    pub armor: f64,
+    #[serde(default)]
+    pub power: f64,
+    #[serde(default)]
+    pub codex_secret: bool,
+    #[serde(default)]
+    pub product_category: String,
+}
+
+/// `ExportSentinels` → sentinelas, kubrows, kavats, predasites e vulpaphylas.
+pub fn companions(raw: &Value) -> Vec<(Item, Value)> {
+    typed::<RawCompanion>(raw, "ExportSentinels")
+        .into_iter()
+        .map(|(c, v)| {
+            // dos invocados por warframe, só a Venari (Khora) conta para a maestria
+            let counts = c.product_category != "SpecialItems" || c.unique_name.contains("/Khora/");
+            let item = Item {
+                unique_name: c.unique_name,
+                kind: KIND_COMPANION,
+                category: "pet".into(),
+                name: clean_name(&c.name),
+                description: c.description,
+                passive: None,
+                mastery_req: 0,
+                mastery_xp: counts.then_some(6000),
+                buildable: false,
+                codex_secret: c.codex_secret,
+                stats: json!({
+                    "health": c.health, "shield_capacity": c.shield, "armor": c.armor, "energy_max": c.power,
+                }),
+                abilities: Vec::new(),
+            };
+            (item, v)
         })
         .collect()
 }
@@ -503,6 +601,64 @@ mod tests {
         );
         assert_eq!(item.stats["weapon_class"], "rifle");
         assert_eq!(item.stats["max_rank"], 30);
+    }
+
+    #[test]
+    fn so_o_que_conta_para_a_maestria_tem_xp() {
+        let xp = |path: &str, cat: &str| {
+            let mut w = weapon("X", path, cat, 1.0);
+            if cat == "Pistols" {
+                (w.slot, w.total_damage) = (None, 0.0); // peça
+            }
+            let i = weapon_item(&w, "other");
+            (i.category, i.mastery_xp)
+        };
+        let some = |c: &str, n| (c.to_string(), Some(n));
+        assert_eq!(xp("/Lotus/Weapons/X", "LongGuns"), some("primary", 3000));
+        assert_eq!(xp("/Lotus/Weapons/X", "SpaceGuns"), some("archgun", 3000));
+        assert_eq!(xp("/Lotus/Weapons/X", "SpecialItems").1, None);
+        let zaw = "/Lotus/Weapons/Ostron/Melee/ModularMelee01";
+        assert_eq!(
+            xp(&format!("{zaw}/Tip/TipOne"), "Pistols"),
+            some("zaw", 3000)
+        );
+        assert_eq!(
+            xp(&format!("{zaw}/Tip/PvPVariantTipOne"), "Pistols").1,
+            None
+        );
+        assert_eq!(xp(&format!("{zaw}/Handle/HandleOne"), "Pistols").1, None);
+        let amp = "/Lotus/Weapons/Corpus/OperatorAmplifiers/Set1";
+        assert_eq!(
+            xp(&format!("{amp}/Barrel/CorpAmpSet1BarrelPartA"), "Pistols"),
+            some("amp", 3000)
+        );
+        assert_eq!(
+            xp(&format!("{amp}/Chassis/CorpAmpSet1ChassisPartA"), "Pistols").1,
+            None
+        );
+        let board = "/Lotus/Types/Vehicles/Hoverboard/HoverboardParts/PartComponents/A";
+        assert_eq!(
+            xp(&format!("{board}/HoverboardCorpusADeck"), "Pistols"),
+            some("kdrive", 6000)
+        );
+        assert_eq!(
+            xp(&format!("{board}/HoverboardCorpusAJet"), "Pistols").1,
+            None
+        );
+    }
+
+    #[test]
+    fn companheiros() {
+        let raw = json!({ "ExportSentinels": [
+            { "uniqueName": "/Lotus/Types/Sentinels/X", "name": "Carrier", "productCategory": "Sentinels", "health": 200 },
+            { "uniqueName": "/Lotus/Powersuits/Khora/Kavat/K", "name": "Venari", "productCategory": "SpecialItems" },
+            { "uniqueName": "/Lotus/Powersuits/Brysko/Hound/B", "name": "Laika", "productCategory": "SpecialItems" }
+        ]});
+        let xp: Vec<_> = companions(&raw)
+            .into_iter()
+            .map(|(i, _)| i.mastery_xp)
+            .collect();
+        assert_eq!(xp, [Some(6000), Some(6000), None]);
     }
 
     #[test]

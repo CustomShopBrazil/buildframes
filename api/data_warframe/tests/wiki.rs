@@ -8,6 +8,7 @@ use data_warframe::{
     http::{AppState, router},
     sync::{SyncOutcome, SyncReport},
     wiki::WikiClient,
+    wiki_data::{ITEM_MODULES, VERSION_MODULE},
 };
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
@@ -177,14 +178,15 @@ async fn wiki_fora_do_ar_nao_derruba_a_sincronizacao(_: PgPoolOptions, opts: PgC
 }
 
 #[sqlx::test(migrations = false)]
-async fn sem_tabela_de_drops_nao_consulta_a_wiki(_: PgPoolOptions, opts: PgConnectOptions) {
+async fn sem_tabela_de_drops_nao_le_as_paginas_da_wiki(_: PgPoolOptions, opts: PgConnectOptions) {
     let pool = pool(opts).await;
     let de = FakeDe::start().await;
     de.publish_all("en", "h1", 1).await;
     let wiki = MockServer::start().await;
+    // só os módulos de dados são consultados (e a falha deles não interrompe)
     Mock::given(method("POST"))
         .respond_with(ResponseTemplate::new(500))
-        .expect(0)
+        .expect(1)
         .mount(&wiki)
         .await;
     let client = WikiClient::new(&wiki.uri(), "data-warframe-test").without_pause();
@@ -192,6 +194,95 @@ async fn sem_tabela_de_drops_nao_consulta_a_wiki(_: PgPoolOptions, opts: PgConne
     let report = done(s.sync().await.unwrap());
     assert_eq!(report.summary.wiki_error, None);
     assert_eq!(report.summary.wiki_pages, 0);
+    assert!(report.summary.wiki_data_error.is_some());
+}
+
+/// Módulos de dados falsos: só as armas primárias têm itens.
+async fn fake_modules(server: &MockServer, content_reads: u64) {
+    let titles: Vec<&str> = [VERSION_MODULE].into_iter().chain(ITEM_MODULES).collect();
+    let ids: Vec<Value> = titles
+        .iter()
+        .map(|t| json!({ "title": t, "revisions": [{ "revid": 5 }] }))
+        .collect();
+    Mock::given(method("POST"))
+        .and(body_string_contains("rvprop=ids&"))
+        .and(body_string_contains("Module%3AVersion"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({ "query": { "pages": ids } })),
+        )
+        .with_priority(1)
+        .mount(server)
+        .await;
+    for title in titles {
+        let lua = match title {
+            VERSION_MODULE => {
+                r#"{ { Name = "Update 38.0", Aliases = { "38", "38.0", "Warframe: 1999" }, ShortName = "U38", Date = "2024-12-13" } }"#
+            }
+            "Module:Weapons/data/primary" => {
+                r#"return { Hek = { Name = "Hek", InternalName = "/Lotus/Weapons/Tenno/Shotgun/QuadShotgun", Introduced = "38.0.2" } }"#
+            }
+            _ => "return {}",
+        };
+        let page = json!({ "query": { "pages": [
+            { "title": title, "revisions": [{ "revid": 5, "slots": { "main": { "content": lua } } }] }
+        ]}});
+        let asked = title.replace(':', "%3A").replace('/', "%2F");
+        Mock::given(method("POST"))
+            .and(body_string_contains("rvprop=ids%7Ccontent"))
+            .and(body_string_contains(format!("titles={asked}")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(page))
+            .with_priority(1)
+            .expect(content_reads)
+            .mount(server)
+            .await;
+    }
+}
+
+#[sqlx::test(migrations = false)]
+async fn rota_de_maestria_cruza_update_e_regiao(_: PgPoolOptions, opts: PgConnectOptions) {
+    let pool = pool(opts).await;
+    let de = FakeDe::start().await;
+    de.publish_all("en", "h1", 1).await;
+    de.publish_drops(DROPTABLES, 2).await;
+    let wiki = MockServer::start().await;
+    fake_wiki(&wiki, 10, 1).await;
+    fake_modules(&wiki, 1).await;
+    let client = WikiClient::new(&wiki.uri(), "data-warframe-test").without_pause();
+    let s = Arc::new(
+        syncer(&pool, &de.url(), &de.url(), &["en"])
+            .with_drops(de.drops_url())
+            .with_wiki(Some(client)),
+    );
+    let first = done(s.sync().await.unwrap());
+    assert_eq!(first.summary.wiki_data_error, None);
+    assert_eq!(first.summary.wiki_releases, 1);
+    // mesmas revisões: não baixa os módulos de novo (content_reads = 1)
+    assert_eq!(done(s.sync().await.unwrap()).summary.wiki_releases, 0);
+
+    let app = router(AppState {
+        pool: pool.clone(),
+        syncer: s,
+        admin_token: None,
+    });
+    let res = app
+        .oneshot(Request::get("/mastery").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let body: Value =
+        serde_json::from_slice(&res.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    assert_eq!(
+        body["updates"],
+        json!([{ "id": "38", "name": "Warframe: 1999", "number": "38", "released": "2024-12-13" }])
+    );
+    let find = |name: &str| {
+        let items = body["items"].as_array().unwrap();
+        items.iter().find(|i| i["name"] == name).unwrap().clone()
+    };
+    assert_eq!(find("Hek")["update"], "38");
+    assert_eq!(find("Hek")["regions"], json!(["other"]));
+    assert_eq!(find("Hek")["mastery_xp"], 3000);
+    assert_eq!(find("Lex")["update"], Value::Null);
+    assert_eq!(find("Lex")["regions"], json!(["market"]));
 }
 
 #[sqlx::test(migrations = false)]

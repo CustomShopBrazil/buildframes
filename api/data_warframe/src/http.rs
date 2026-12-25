@@ -34,6 +34,7 @@ pub fn router(state: AppState) -> Router {
         .route("/items", get(list_items))
         .route("/items/{*unique_name}", get(get_item))
         .route("/drops", get(list_drops))
+        .route("/mastery", get(list_mastery))
         .with_state(state)
 }
 
@@ -381,6 +382,67 @@ async fn get_item(
     })
 }
 
+// ---------- maestria ----------
+
+#[derive(Serialize, sqlx::FromRow)]
+struct UpdateRow {
+    id: String,
+    name: String,
+    number: String,
+    released: String,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct MasteryRow {
+    unique_name: String,
+    name: String,
+    name_en: String,
+    category: String,
+    image: Option<String>,
+    mastery_req: i32,
+    /// XP de maestria no rank máximo.
+    mastery_xp: i32,
+    max_rank: Option<i32>,
+    weapon_class: Option<String>,
+    /// Dá para abrir em `/items` do back (warframes e armas comuns).
+    buildable: bool,
+    /// Id em `updates`; `null` = a wiki não informa.
+    update: Option<String>,
+    /// De onde vem (ver `src/regions.rs`).
+    regions: Vec<String>,
+}
+
+/// `GET /mastery`: tudo que dá maestria, com o update em que saiu e de onde vem.
+async fn list_mastery(
+    State(s): State<AppState>,
+    Query(p): Query<GetParams>,
+) -> ApiResult<Json<Value>> {
+    let items: Vec<MasteryRow> = sqlx::query_as(
+        "SELECT it.unique_name, COALESCE(t.name, it.name) AS name, it.name AS name_en, it.category,
+           i.url AS image, it.mastery_req, it.mastery_xp, (it.stats->>'max_rank')::int AS max_rank,
+           -- as peças modulares vêm da DE como pistolas
+           CASE WHEN it.buildable THEN it.stats->>'weapon_class' END AS weapon_class, it.buildable,
+           (SELECT r.update_id FROM wiki_releases r
+            WHERE r.unique_name = it.unique_name OR r.name_key = lower(it.name)
+            ORDER BY r.name_key = lower(it.name) DESC, r.unique_name = it.unique_name DESC LIMIT 1) AS update,
+           ARRAY(SELECT g.region FROM item_regions g WHERE g.item_unique_name = it.unique_name ORDER BY 1) AS regions
+         FROM items it
+           LEFT JOIN item_translations t ON t.unique_name = it.unique_name AND t.locale = $1
+           LEFT JOIN images i ON i.unique_name = it.unique_name
+         WHERE it.mastery_xp IS NOT NULL AND it.removed_at IS NULL
+         ORDER BY it.name, it.unique_name",
+    )
+    .bind(&p.locale)
+    .fetch_all(&s.pool)
+    .await?;
+    let updates: Vec<UpdateRow> = sqlx::query_as(
+        "SELECT id, name, number, released FROM game_updates ORDER BY released DESC, id DESC",
+    )
+    .fetch_all(&s.pool)
+    .await?;
+    Ok(Json(json!({ "updates": updates, "items": items })))
+}
+
 // ---------- drops ----------
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -479,7 +541,7 @@ async fn list_drops(
     Ok(Json(json!({ "name": name, "items": rows, "wiki": wiki })))
 }
 
-/// Como conseguir, segundo a wiki oficial (só armas sem drop catalogado).
+/// Como conseguir, segundo a wiki oficial (só itens sem drop catalogado).
 async fn wiki_acquisition(pool: &PgPool, unique_name: &str) -> sqlx::Result<Value> {
     let row: Option<(String, String, Vec<String>)> = sqlx::query_as(
         "SELECT title, url, paragraphs FROM wiki_acquisition

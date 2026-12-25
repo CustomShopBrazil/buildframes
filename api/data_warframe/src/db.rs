@@ -1,6 +1,9 @@
 //! Acesso ao Postgres. Todas as tabelas ficam no schema `warframe`.
 
-use std::str::FromStr;
+use std::{
+    collections::{HashMap, HashSet},
+    str::FromStr,
+};
 
 use serde_json::Value;
 use sqlx::{
@@ -13,12 +16,16 @@ use crate::parse::{
     items::Item,
     mods::{Mod, ModSet},
 };
+use crate::{
+    regions,
+    wiki_data::{Release, Update, Versions},
+};
 
 pub const SCHEMA: &str = "warframe";
 
 /// Versão da normalização/conversão. Aumente ao mudar o parser: os exports são
 /// reprocessados na próxima sincronização, mesmo sem update da DE.
-pub const PARSER_VERSION: i32 = 2;
+pub const PARSER_VERSION: i32 = 3;
 
 /// Conecta com `search_path = warframe`, cria o schema e roda as migrações.
 pub async fn connect(url: &str) -> anyhow::Result<PgPool> {
@@ -232,14 +239,15 @@ pub async fn upsert_items(
     for (i, raw) in items {
         sqlx::query(
             "INSERT INTO items (unique_name, kind, category, name, description, passive, mastery_req,
-               buildable, codex_secret, stats, abilities, raw)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+               buildable, codex_secret, stats, abilities, raw, mastery_xp)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
              ON CONFLICT (unique_name) DO UPDATE SET
                kind = EXCLUDED.kind, category = EXCLUDED.category, name = EXCLUDED.name,
                description = EXCLUDED.description, passive = EXCLUDED.passive,
                mastery_req = EXCLUDED.mastery_req, buildable = EXCLUDED.buildable,
                codex_secret = EXCLUDED.codex_secret, stats = EXCLUDED.stats,
-               abilities = EXCLUDED.abilities, raw = EXCLUDED.raw, updated_at = now(), removed_at = NULL",
+               abilities = EXCLUDED.abilities, raw = EXCLUDED.raw, mastery_xp = EXCLUDED.mastery_xp,
+               updated_at = now(), removed_at = NULL",
         )
         .bind(&i.unique_name)
         .bind(i.kind)
@@ -253,6 +261,7 @@ pub async fn upsert_items(
         .bind(&i.stats)
         .bind(json(&i.abilities))
         .bind(raw)
+        .bind(i.mastery_xp)
         .execute(&mut **tx)
         .await?;
     }
@@ -356,10 +365,10 @@ pub async fn replace_drops(
 /// Armas atuais sem nenhuma linha na tabela de drops (mesma regra da rota `/drops`:
 /// nome exato ou nome + espaço, sem contar o que pertence a um item de nome maior).
 /// Devolve `(unique_name, name)`.
-pub async fn weapons_without_drops(pool: &PgPool) -> sqlx::Result<Vec<(String, String)>> {
+pub async fn items_without_drops(pool: &PgPool) -> sqlx::Result<Vec<(String, String, String)>> {
     sqlx::query_as(
-        "SELECT it.unique_name, it.name FROM items it
-         WHERE it.kind = 'weapon' AND it.buildable AND it.removed_at IS NULL
+        "SELECT it.unique_name, it.name, it.kind FROM items it
+         WHERE it.mastery_xp IS NOT NULL AND it.removed_at IS NULL
            AND NOT EXISTS (
              SELECT 1 FROM drops d
              WHERE (d.item_key = lower(it.name) OR left(d.item_key, length(it.name) + 1) = lower(it.name) || ' ')
@@ -415,6 +424,108 @@ pub async fn prune_wiki(pool: &PgPool, keep: &[String]) -> sqlx::Result<u64> {
             .await?
             .rows_affected(),
     )
+}
+
+// ---------- updates e regiões ----------
+
+/// Troca os updates do jogo e a versão de lançamento dos itens.
+pub async fn replace_releases(
+    tx: &mut Transaction<'_, Postgres>,
+    versions: &Versions,
+    releases: &[Release],
+) -> sqlx::Result<u64> {
+    sqlx::query("DELETE FROM game_updates")
+        .execute(&mut **tx)
+        .await?;
+    let updates = versions.updates();
+    let column = |f: fn(&Update) -> &str| updates.iter().map(f).collect::<Vec<_>>();
+    sqlx::query(
+        "INSERT INTO game_updates (id, name, number, released)
+         SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[]) ON CONFLICT DO NOTHING",
+    )
+    .bind(column(|u| &u.id))
+    .bind(column(|u| &u.name))
+    .bind(column(|u| &u.number))
+    .bind(column(|u| &u.released))
+    .execute(&mut **tx)
+    .await?;
+    let known: Vec<(&str, String, &str)> = releases
+        .iter()
+        .filter_map(|r| {
+            let update = versions.find(&r.introduced)?;
+            Some((&*r.unique_name, r.name.to_lowercase(), &*update.id))
+        })
+        .collect();
+    Ok(sqlx::query(
+        "INSERT INTO wiki_releases (unique_name, name_key, update_id)
+         SELECT * FROM unnest($1::text[], $2::text[], $3::text[]) ON CONFLICT DO NOTHING",
+    )
+    .bind(known.iter().map(|r| r.0).collect::<Vec<_>>())
+    .bind(known.iter().map(|r| &*r.1).collect::<Vec<_>>())
+    .bind(known.iter().map(|r| r.2).collect::<Vec<_>>())
+    .execute(&mut **tx)
+    .await?
+    .rows_affected())
+}
+
+/// uniqueName, nome em minúsculas, XP de maestria e texto da wiki.
+type RegionInput = (String, String, Option<i32>, Option<Vec<String>>);
+
+/// Recalcula de onde vem cada item que dá maestria.
+pub async fn rebuild_regions(pool: &PgPool) -> sqlx::Result<u64> {
+    let mut tx = pool.begin().await?;
+    let items: Vec<RegionInput> = sqlx::query_as(
+        "SELECT it.unique_name, lower(it.name), it.mastery_xp, w.paragraphs
+         FROM items it LEFT JOIN wiki_acquisition w ON w.item_unique_name = it.unique_name
+         WHERE it.removed_at IS NULL",
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let rows: Vec<(String, String, String)> =
+        sqlx::query_as("SELECT DISTINCT item_key, section, source FROM drops")
+            .fetch_all(&mut *tx)
+            .await?;
+    let names: HashSet<&str> = items.iter().map(|i| i.1.as_str()).collect();
+    // cada linha é do item de nome mais longo que a começa, como em GET /drops
+    let mut drops: HashMap<&str, Vec<(&str, &str)>> = HashMap::new();
+    for (key, section, source) in &rows {
+        let mut prefix = key.as_str();
+        loop {
+            if let Some(name) = names.get(prefix) {
+                drops.entry(name).or_default().push((section, source));
+                break;
+            }
+            match prefix.rsplit_once(' ') {
+                Some((shorter, _)) => prefix = shorter,
+                None => break,
+            }
+        }
+    }
+    let mut found: (Vec<&str>, Vec<&str>) = Default::default();
+    for (unique_name, name, xp, paragraphs) in &items {
+        if xp.is_none() {
+            continue;
+        }
+        let own = drops.get(name.as_str()).into_iter().flatten().copied();
+        for region in regions::classify(unique_name, own, paragraphs.as_deref().unwrap_or_default())
+        {
+            found.0.push(unique_name);
+            found.1.push(region);
+        }
+    }
+    sqlx::query("DELETE FROM item_regions")
+        .execute(&mut *tx)
+        .await?;
+    let written = sqlx::query(
+        "INSERT INTO item_regions (item_unique_name, region) SELECT * FROM unnest($1::text[], $2::text[])",
+    )
+    .bind(&found.0)
+    .bind(&found.1)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected();
+    tx.commit().await?;
+    Ok(written)
 }
 
 // ---------- execuções ----------
