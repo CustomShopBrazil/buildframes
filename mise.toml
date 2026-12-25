@@ -3,7 +3,7 @@ node = "24"
 rust = "1.100"
 watchexec = "2.9.1" # reinicia o back ao salvar arquivos
 cocogitto = "7.0.0" # valida mensagens de commit (Conventional Commits)
-cargo-audit = "0.23.0" # vulnerabilidades nas dependências do back (base RustSec)
+"aqua:rustsec/rustsec/cargo-audit" = "0.23.0" # vulnerabilidades nas dependências do back (base RustSec)
 "github:taiki-e/cargo-llvm-cov" = "0.9.4" # cobertura de testes do back
 actionlint = "1.7.12" # valida os workflows do GitHub Actions
 
