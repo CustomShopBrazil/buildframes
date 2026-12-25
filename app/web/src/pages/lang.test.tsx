@@ -1,9 +1,9 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LANG_KEY, setLang } from '../lib/i18n'
 import { progress } from '../lib/progress'
 import { mockFetch } from '../test/fetch'
-import { mod, volt } from '../test/data'
+import { volt } from '../test/data'
 import { renderAt } from '../test/render'
 
 afterEach(() => {
@@ -12,25 +12,40 @@ afterEach(() => {
   progress.reload()
 })
 
-const u = '/Lotus/Upgrades/Mods/Warframe/AvatarHealthMaxMod'
-const pt = mod({ unique_name: u, name: 'Vitalidade', name_en: 'Vitality', type: 'WARFRAME', level_stats: [['+100% de Vida']] })
-const en = mod({ ...pt, name: 'Vitality', level_stats: [['+100% Health']] })
+const VITRICA = '/Lotus/Weapons/Vitrica'
+const vitrica = {
+  unique_name: VITRICA, name: 'Vítrica', name_en: 'Vitrica', category: 'melee', image: null, mastery_req: 0, weapon_class: null, max_rank: 30,
+  mastery_xp: 3000, buildable: true, update: null, regions: [],
+}
 
 describe('Idioma', () => {
-  it('troca os textos do site e da DE, inclusive o nome do mod', async () => {
-    mockFetch({ '/api/mods': [pt], '/api/mods?locale=en': [en], [`/api/drops?for=${encodeURIComponent(u)}`]: { name: 'Vitality', items: [] } })
-    renderAt('/mods')
-    fireEvent.click(await screen.findByText('Vitalidade'))
-    expect(screen.queryByText('Vitality')).not.toBeInTheDocument()
-    const drawer = screen.getByRole('dialog', { name: 'Vitalidade' })
-    expect(within(drawer).getByText('+100% de Vida')).toBeInTheDocument()
+  it('começa em inglês e só fica em português se o usuário escolher', async () => {
+    const fresh = async (saved: string | null) => {
+      localStorage.clear()
+      if (saved) localStorage.setItem(LANG_KEY, saved)
+      vi.resetModules()
+      return (await import('../lib/i18n')).getLang()
+    }
+    expect(await fresh(null)).toBe('en')
+    expect(document.documentElement.lang).toBe('en')
+    expect(await fresh('qualquer')).toBe('en')
+    expect(await fresh('pt')).toBe('pt')
+  })
+
+  it('troca os textos do site e o nome do item, inclusive no painel aberto', async () => {
+    mockFetch({
+      '/api/mastery': { updates: [], nodes: [], items: [vitrica] },
+      [`/api/drops?for=${encodeURIComponent(VITRICA)}`]: { name: 'Vitrica', items: [] },
+    })
+    renderAt('/arsenal')
+    fireEvent.click(await screen.findByText('Vítrica'))
+    const drawer = screen.getByRole('dialog', { name: 'Vítrica' })
+    expect(within(drawer).getByText('Onde conseguir')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'English' }))
-    // o painel aberto também troca
-    expect(await within(drawer).findByText('+100% Health')).toBeInTheDocument()
-    expect(screen.getByRole('dialog', { name: 'Vitality' })).toBe(drawer)
-    expect(screen.queryByText('Vitalidade')).not.toBeInTheDocument()
-    expect(within(drawer).getByRole('link', { name: 'Vitality on the official wiki' })).toHaveAttribute('href', 'https://wiki.warframe.com/w/Vitality')
+    expect(screen.getByRole('dialog', { name: 'Vitrica' })).toBe(drawer)
+    expect(screen.queryByText('Vítrica')).not.toBeInTheDocument()
+    expect(within(drawer).getByRole('link', { name: 'Vitrica on the official wiki' })).toHaveAttribute('href', 'https://wiki.warframe.com/w/Vitrica')
     expect(within(drawer).getByText('Where to get it')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Mastery' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
@@ -38,17 +53,17 @@ describe('Idioma', () => {
     expect(localStorage.getItem(LANG_KEY)).toBe('en')
 
     fireEvent.click(screen.getByRole('button', { name: 'Português' }))
-    expect(await within(drawer).findByText('+100% de Vida')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Vítrica' })).toBe(drawer)
     expect(document.documentElement.lang).toBe('pt-BR')
   })
 
-  it('maestria mostra e ordena pelo nome no idioma escolhido', async () => {
+  it('o arsenal mostra e ordena pelo nome no idioma escolhido', async () => {
     const item = (id: string, name: string, name_en: string) => ({
       unique_name: id, name, name_en, category: 'primary', image: null, mastery_req: 0, weapon_class: 'rifle', max_rank: 30,
       mastery_xp: 3000, buildable: true, update: null, regions: [],
     })
     mockFetch({ '/api/mastery': { updates: [], nodes: [], items: [item('/B', 'Zarabatana', 'Arrow'), item('/A', 'Arco', 'Zebra')] } })
-    renderAt('/')
+    renderAt('/arsenal')
     const cards = (re: RegExp) => screen.getAllByRole('button', { name: re }).map((b) => b.getAttribute('aria-label'))
     await screen.findByText('Arco')
     expect(cards(/^Detalhes de/)).toEqual(['Detalhes de Arco', 'Detalhes de Zarabatana'])

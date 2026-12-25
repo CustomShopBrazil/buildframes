@@ -1,23 +1,25 @@
 # Tennos Path
 
-Ajuda para quem volta a jogar **Warframe**: o que falta mestrar, quais mods
-faltam e onde conseguir cada um, com os dados oficiais da DE.
+Ajuda para quem volta a jogar **Warframe**: o que falta mestrar e
+onde conseguir cada item, com os dados oficiais da DE.
 
-- **Maestria:** tudo que dá maestria no jogo: warframes, armas, companheiros,
+- **Maestria:** uma página curta explica as formas de ganhar maestria e onde marcar cada uma.
+- **Arsenal:** tudo que dá maestria no jogo: warframes, armas, companheiros,
   Archwing, Necramechs e peças modulares. O jogador marca o que tem e o
   que já mestrou e vê o que falta, o XP de maestria e o MR equivalente.
 - **Planetas e Steel Path:** as missões e Junções que dão maestria, por planeta, no
   mapa normal e no Steel Path, e os Intrínsecos.
 - **Regiões e updates:** tudo que dá maestria em cada região (Tau, Höllvania,
   Zariman...) ou update do jogo, com o que falta em cada um.
-- **Mods:** a coleção inteira. O jogador marca os que tem.
-- **Onde conseguir:** para cada item, parte ou mod, as missões, relíquias,
+- **Onde conseguir:** para cada item ou parte, as missões, relíquias,
   bounties e inimigos da tabela de drops oficial, com as chances. Avisa quando
   uma relíquia está fora de circulação. Para os itens que não estão na tabela
   (Mercado, Dojo, Baro, Liches...), mostra o que a wiki oficial diz, com o
   crédito.
-- **Wiki oficial:** cada item, mod e relíquia tem um link para a página dele na
+- **Wiki oficial:** cada item e relíquia tem um link para a página dele na
   [wiki oficial](https://wiki.warframe.com), para mais detalhes.
+- **Página inicial:** apresenta o site, com uma demonstração que já marca o progresso.
+  Quem já marcou algo vai direto para o Arsenal (`/arsenal`); a página continua em `/about`.
 - **Sem login:** o progresso fica salvo no navegador, e o botão
   **Salvar progresso**, no topo, baixa ou importa uma cópia em JSON.
 

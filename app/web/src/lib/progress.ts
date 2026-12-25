@@ -117,6 +117,10 @@ function subscribe(listener: () => void) {
   }
 }
 
+/** Já marcou alguma coisa (ou informou o MR). */
+export const hasProgress = (p: Progress) =>
+  p.mr !== null || [p.items, p.mods, p.nodes, p.steel, p.intrinsics].some((marks) => Object.keys(marks).length > 0)
+
 export function useProgress(): Progress {
   return useSyncExternalStore(subscribe, () => current)
 }

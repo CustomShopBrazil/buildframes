@@ -37,8 +37,8 @@ function BackupDialog({ onClose }: { onClose: () => void }) {
     try {
       const p = progress.importJson(await f.text())
       const items = Object.keys(p.items).length
-      const mods = Object.keys(p.mods).length
-      setMessage({ text: t(`Progresso recuperado: ${items} itens e ${mods} mods.`, `Progress restored: ${items} items and ${mods} mods.`) })
+      const missions = Object.keys(p.nodes).length + Object.keys(p.steel).length
+      setMessage({ text: t(`Progresso recuperado: ${items} itens e ${missions} missões.`, `Progress restored: ${items} items and ${missions} missions.`) })
     } catch {
       setMessage({
         text: t('Arquivo inválido: use um arquivo baixado do Tennos Path.', 'Invalid file: use one downloaded from Tennos Path.'),
@@ -139,8 +139,8 @@ export function ProgressPanel() {
         <ConfirmDialog
           title={t('Apagar o progresso?', 'Erase your progress?')}
           message={t(
-            'Some tudo que você marcou neste navegador: itens, mods, mapa e Intrínsecos. Não dá para desfazer. Baixe uma cópia antes se quiser guardar.',
-            'Everything you marked in this browser goes away: items, mods, star chart and intrinsics. This cannot be undone. Download a copy first if you want to keep it.',
+            'Some tudo que você marcou neste navegador: itens, mapa e Intrínsecos. Não dá para desfazer. Baixe uma cópia antes se quiser guardar.',
+            'Everything you marked in this browser goes away: items, star chart and intrinsics. This cannot be undone. Download a copy first if you want to keep it.',
           )}
           confirmLabel={t('Apagar tudo', 'Erase all')}
           onConfirm={() => progress.reset()}

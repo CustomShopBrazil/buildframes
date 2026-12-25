@@ -1,5 +1,5 @@
 /**
- * Idioma do site (português ou inglês), salvo neste navegador.
+ * Idioma do site, salvo neste navegador: inglês, ou português se o usuário escolher.
  *
  * Os textos ficam ao lado de onde são usados: `t('Fechar', 'Close')`. O `App` usa
  * `useLang()`, então trocar o idioma renderiza a árvore toda de novo. Por isso, `t`
@@ -17,9 +17,9 @@ export const LANG_KEY = 'tennospath:lang'
 
 function read(): Lang {
   try {
-    return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'pt'
+    return localStorage.getItem(LANG_KEY) === 'pt' ? 'pt' : 'en'
   } catch {
-    return 'pt'
+    return 'en'
   }
 }
 
