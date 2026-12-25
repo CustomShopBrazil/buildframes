@@ -1,4 +1,4 @@
-//! Configuração lida das variáveis de ambiente (ver docs/variaveis-de-ambiente.md).
+//! Configuração lida das variáveis de ambiente (ver docs/environment-variables.md).
 
 use std::time::Duration;
 

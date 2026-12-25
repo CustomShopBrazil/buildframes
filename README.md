@@ -1,179 +1,180 @@
 # Tennos Path
 
-Ajuda para quem volta a jogar **Warframe**: o que falta mestrar e
-onde conseguir cada item, com os dados oficiais da DE.
+Help for people coming back to **Warframe**: what is left to master and where to
+get each item, using DE's official data.
 
-- **Maestria:** uma página curta explica as formas de ganhar maestria e onde marcar cada uma.
-- **Arsenal:** tudo que dá maestria no jogo: warframes, armas, companheiros,
-  Archwing, Necramechs e peças modulares. O jogador marca o que tem e o
-  que já mestrou e vê o que falta, o XP de maestria e o MR equivalente.
-- **Planetas e Steel Path:** as missões e Junções que dão maestria, por planeta, no
-  mapa normal e no Steel Path, e os Intrínsecos.
-- **Regiões e updates:** tudo que dá maestria em cada região (Tau, Höllvania,
-  Zariman...) ou update do jogo, com o que falta em cada um.
-- **Onde conseguir:** para cada item ou parte, as missões, relíquias,
-  bounties e inimigos da tabela de drops oficial, com as chances. Avisa quando
-  uma relíquia está fora de circulação. Para os itens que não estão na tabela
-  (Mercado, Dojo, Baro, Liches...), mostra o que a wiki oficial diz, com o
-  crédito.
-- **Wiki oficial:** cada item e relíquia tem um link para a página dele na
-  [wiki oficial](https://wiki.warframe.com), para mais detalhes.
-- **Página inicial:** apresenta o site, com uma demonstração que já marca o progresso.
-  Quem já marcou algo vai direto para o Arsenal (`/arsenal`); a página continua em `/about`.
-- **Sem login:** o progresso fica salvo no navegador, e o botão
-  **Salvar progresso**, no topo, baixa ou importa uma cópia em JSON.
+- **Mastery:** a short page explains the ways to earn mastery and where to mark each one.
+- **Arsenal:** everything in the game that gives mastery: warframes, weapons,
+  companions, Archwing, Necramechs and modular parts. Players mark what they own and
+  what they have mastered, and see what is left, the mastery XP and the matching MR.
+- **Planets and Steel Path:** the missions and Junctions that give mastery, by planet,
+  on the normal star chart and on the Steel Path, plus Intrinsics.
+- **Regions and updates:** everything that gives mastery in each region (Tau,
+  Höllvania, Zariman...) or game update, with what is left in each one.
+- **Where to get it:** for each item or part, the missions, relics, bounties and
+  enemies from the official drop table, with their chances. It warns when a relic is
+  vaulted. For items that are not in the table (Market, Dojo, Baro, Liches...), it
+  shows what the official wiki says, with credit.
+- **Official wiki:** each item and relic links to its page on the
+  [official wiki](https://wiki.warframe.com) for more details.
+- **Landing page:** introduces the site, with a demo that already saves progress.
+  Anyone who has marked something goes straight to the Arsenal (`/arsenal`); the page
+  is still available at `/about`.
+- **No login:** progress is saved in the browser, and the **Save progress** button at
+  the top downloads or imports a JSON copy.
 
-> O nome técnico `buildsframe` continua no banco, no projeto do Docker e nos
-> pacotes Rust. Isso evita perder os dados de desenvolvimento.
+> The technical name `buildsframe` is still used in the database, the Docker project
+> and the Rust packages, so nobody loses their development data.
 
-- **Front-end:** React + TypeScript + Vite (`app/web`), roda localmente com `npm`
-- **Back-end:** Rust + Axum (`api/back`), roda localmente com `cargo`
-- **Dados do jogo:** microsserviço Rust (`api/data_warframe`) que sincroniza os
-  dados oficiais da DE e os entrega por HTTP ([docs](docs/data-warframe.md))
-- **Infra de desenvolvimento:** Postgres e Mailpit em Docker
-- **Orquestração:** [mise](https://mise.jdx.dev) (ferramentas, variáveis de ambiente e tarefas)
+- **Front end:** React + TypeScript + Vite (`app/web`), runs locally with `npm`
+- **Back end:** Rust + Axum (`api/back`), runs locally with `cargo`
+- **Game data:** a Rust microservice (`api/data_warframe`) that syncs DE's official
+  data and serves it over HTTP ([docs](docs/data-warframe.md))
+- **Development infrastructure:** Postgres and Mailpit in Docker
+- **Orchestration:** [mise](https://mise.jdx.dev) (tools, environment variables and tasks)
 
-## Começando
+## Getting started
 
-Pré-requisitos: `mise` e `docker` (com o plugin `compose`).
+Requirements: `mise` and `docker` (with the `compose` plugin).
 
 ```bash
-mise trust      # só na primeira vez: libera o mise.toml do projeto
-mise install    # instala Node, Rust e watchexec nas versões do projeto
-mise run hooks:install  # só na primeira vez (requer git init): valida mensagens de commit
-mise run dev    # sobe a infra e roda back, data_warframe e front
+mise trust      # first time only: trusts the project's mise.toml
+mise install    # installs Node, Rust and watchexec at the project's versions
+mise run hooks:install  # first time only (needs git init): validates commit messages
+mise run dev    # starts the infrastructure and runs back, data_warframe and front
 ```
 
 `mise run dev`:
 
-1. sobe Postgres e Mailpit no Docker **em segundo plano** e espera ficarem saudáveis;
-2. roda o back e o data_warframe (`cargo run`, reiniciando ao salvar) e o front (`npm run dev`) no seu terminal, com a saída prefixada por `[back]`, `[data]` e `[web]`;
-3. no **Ctrl+C**, encerra os processos e derruba os containers.
+1. starts Postgres and Mailpit in Docker **in the background** and waits until they are healthy;
+2. runs the back and data_warframe (`cargo run`, restarting on save) and the front (`npm run dev`) in your terminal, with output prefixed by `[back]`, `[data]` and `[web]`;
+3. on **Ctrl+C**, stops the processes and takes the containers down.
 
-| Serviço | Endereço |
+| Service | Address |
 |---|---|
 | Site | http://localhost:5173 |
 | API | http://localhost:8080/api/health |
 | data_warframe | http://localhost:8081/health |
-| Mailpit (e-mails capturados) | http://localhost:8025 |
+| Mailpit (captured emails) | http://localhost:8025 |
 | Mailpit SMTP | `localhost:1025` |
 | Postgres | `postgres://buildsframe:buildsframe@localhost:5432/buildsframe` |
 
-## Tarefas do mise
+## mise tasks
 
-| Comando | O que faz |
+| Command | What it does |
 |---|---|
-| `mise run dev` | Infra + back + front; Ctrl+C encerra tudo |
-| `mise run back:dev` | Roda só o back (requer a infra de pé) |
-| `mise run data:dev` | Roda só o data_warframe (requer a infra de pé) |
-| `mise run data:sync` | Sincroniza agora os dados da DE e mostra o resumo |
-| `mise run web:dev` | Roda só o front |
-| `mise run infra:up` | Sobe Postgres e Mailpit em segundo plano |
-| `mise run infra:down` | Derruba a infra (os dados do banco ficam) |
-| `mise run infra:reset` | Derruba a infra e **apaga** os dados do banco |
-| `mise run infra:logs` | Acompanha os logs da infra |
-| `mise run db:psql` | Abre o `psql` no banco de desenvolvimento |
-| `mise run hooks:install` | Instala o git hook que valida as mensagens de commit |
-| `mise run check` | `cargo fmt` + `clippy` nos serviços Rust e build de produção do front |
-| `mise run tests` | Testes dos serviços Rust e do front; lista os que falharam |
-| `mise run audit` | Dependências vulneráveis dos serviços Rust e do front (bloqueia a partir de high) |
-| `mise run test:coverage` | Cobertura de testes dos serviços Rust e do front |
-| `mise run ci:lint` | Valida os workflows do GitHub Actions |
+| `mise run dev` | Infrastructure + back + front; Ctrl+C stops everything |
+| `mise run back:dev` | Runs only the back (needs the infrastructure up) |
+| `mise run data:dev` | Runs only data_warframe (needs the infrastructure up) |
+| `mise run data:sync` | Syncs DE's data now and prints the summary |
+| `mise run web:dev` | Runs only the front |
+| `mise run infra:up` | Starts Postgres and Mailpit in the background |
+| `mise run infra:down` | Takes the infrastructure down (database data is kept) |
+| `mise run infra:reset` | Takes the infrastructure down and **deletes** the database data |
+| `mise run infra:logs` | Follows the infrastructure logs |
+| `mise run db:psql` | Opens `psql` on the development database |
+| `mise run hooks:install` | Installs the git hook that validates commit messages |
+| `mise run check` | `cargo fmt` + `clippy` on the Rust services and the front's production build |
+| `mise run tests` | Tests for the Rust services and the front; lists the ones that failed |
+| `mise run audit` | Vulnerable dependencies in the Rust services and the front (fails from high up) |
+| `mise run test:coverage` | Test coverage for the Rust services and the front |
+| `mise run ci:lint` | Validates the GitHub Actions workflows |
 
-## Variáveis de ambiente
+## Environment variables
 
-Os valores padrão de desenvolvimento (`DATABASE_URL`, `SMTP_HOST`, `API_PORT`...) ficam
-na seção `[env]` do `mise.toml` e valem para todas as tarefas. **Não precisa configurar
-nada para rodar o projeto.**
+The development defaults (`DATABASE_URL`, `SMTP_HOST`, `API_PORT`...) live in the
+`[env]` section of `mise.toml` and apply to every task. **You don't need to configure
+anything to run the project.**
 
-Para mudar algum valor só na sua máquina, crie um **`.env` na raiz**. As variáveis dele
-**sobrescrevem** as do `mise.toml`:
+To change a value on your machine only, create a **`.env` in the root**. Its variables
+**override** the ones in `mise.toml`:
 
 ```bash
-cp .env-example .env   # mantenha só as linhas que quer mudar
-mise env               # confere os valores que o mise está usando
+cp .env-example .env   # keep only the lines you want to change
+mise env               # shows the values mise is using
 ```
 
-- O `.env` é opcional e fica fora do git: é o lugar para valores pessoais e segredos.
-- Nunca altere o `mise.toml` para uma configuração só sua: use o `.env`.
-- Variáveis ligadas mudam juntas (ex.: `POSTGRES_PORT` e a porta no `DATABASE_URL`).
+- `.env` is optional and stays out of git: it is the place for personal values and secrets.
+- Never change `mise.toml` for a setting that is only yours: use `.env`.
+- Related variables change together (e.g. `POSTGRES_PORT` and the port in `DATABASE_URL`).
 
-A lista completa, também usada para montar outros ambientes, está no
-[`.env-example`](.env-example) e em [docs/variaveis-de-ambiente.md](docs/variaveis-de-ambiente.md).
+The full list, also used to set up other environments, is in
+[`.env-example`](.env-example) and in
+[docs/environment-variables.md](docs/environment-variables.md).
 
-## Estrutura
+## Structure
 
 ```
 buildsframe/
-├── api/            # serviços de back-end
-│   ├── back/       # API principal (Rust/Axum)
-│   └── data_warframe/ # dados oficiais da DE (Rust)
-├── app/            # aplicações de front-end
-│   └── web/        # SPA em React
-├── deploy/         # produção: compose, script de deploy e modelo do nginx
-├── docs/           # documentação do projeto
-├── refs/           # referências locais para a IA (fora do git)
-├── scripts/        # scripts usados pelas tarefas do mise
-│   └── qa/         # testes, auditoria, cobertura e comentários no PR
-├── .github/        # pipelines do GitHub Actions
-├── .env-example         # todas as variáveis do sistema (copie para .env para sobrescrever)
-├── cog.toml             # escopos permitidos nos commits
-├── CONTRIBUTING.md      # padrão de commits e regras de contribuição
-├── LICENSE              # licença MIT
-├── docker-compose.yml   # só infra: Postgres e Mailpit
+├── api/            # back-end services
+│   ├── back/       # main API (Rust/Axum)
+│   └── data_warframe/ # DE's official data (Rust)
+├── app/            # front-end applications
+│   └── web/        # React SPA
+├── deploy/         # production: compose, deploy script and nginx template
+├── docs/           # project documentation
+├── refs/           # local references for AI assistants (out of git)
+├── scripts/        # scripts used by the mise tasks
+│   └── qa/         # tests, audit, coverage and PR comments
+├── .github/        # GitHub Actions pipelines
+├── .env-example         # every variable in the system (copy to .env to override)
+├── cog.toml             # allowed commit scopes
+├── CONTRIBUTING.md      # commit convention and contribution rules
+├── LICENSE              # MIT license
+├── docker-compose.yml   # infrastructure only: Postgres and Mailpit
 └── mise.toml
 ```
 
-## Qualidade e pipelines
+## Quality and pipelines
 
-PRs para `master` e `stage` rodam três pipelines no GitHub Actions, e cada uma
-comenta o resultado no PR:
+PRs to `master` and `stage` run three pipelines on GitHub Actions, and each one posts
+its result on the PR:
 
-| Pipeline | Equivalente local | O que faz |
+| Pipeline | Local equivalent | What it does |
 |---|---|---|
-| **CI** | `mise run check` + `mise run tests` | fmt, lint, build e testes dos serviços Rust e do front |
-| **Audit** | `mise run audit` | `npm audit` + `cargo audit`; falha com risco high ou critical |
-| **Coverage** | `mise run test:coverage` | cobertura de testes dos serviços Rust e do front |
+| **CI** | `mise run check` + `mise run tests` | fmt, lint, build and tests for the Rust services and the front |
+| **Audit** | `mise run audit` | `npm audit` + `cargo audit`; fails on high or critical risk |
+| **Coverage** | `mise run test:coverage` | test coverage for the Rust services and the front |
 
-Detalhes em [docs/qualidade.md](docs/qualidade.md).
+Details in [docs/quality.md](docs/quality.md).
 
-Cada merge na `master` publica o site em produção pela pipeline **Deploy**
+Each merge to `master` publishes the site to production through the **Deploy** pipeline
 ([docs/deploy.md](docs/deploy.md)).
 
 ## Commits
 
-O projeto usa [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/):
+The project uses [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
 
 ```
-<tipo>(<escopo>): <descrição>
+<type>(<scope>): <description>
 
-feat(back): adiciona rota de drops
-fix(web): corrige tabela de warframes
-docs: documenta variáveis de SMTP
+feat(back): add drops route
+fix(web): fix warframes table
+docs: document SMTP variables
 ```
 
-- **Tipos:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
-- **Escopos:** `web`, `back`, `data-warframe`, `infra`, `docs`, `deps` (definidos no [`cog.toml`](cog.toml))
-- **Validação:** um git hook (`mise run hooks:install`) rejeita commits fora do padrão.
+- **Types:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
+- **Scopes:** `web`, `back`, `data-warframe`, `infra`, `docs`, `deps` (defined in [`cog.toml`](cog.toml))
+- **Validation:** a git hook (`mise run hooks:install`) rejects commits that break the convention.
 
-Regras completas e exemplos no [CONTRIBUTING.md](CONTRIBUTING.md).
+Full rules and examples in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Pasta `refs/`
+## The `refs/` folder
 
-Pasta local para colocar **referências que a IA (Claude Code, Cursor etc.) deve
-poder consultar**: documentação de bibliotecas, dados do jogo, exemplos de builds,
-prints, PDFs. O conteúdo **não vai para o git**, só a pasta existe no repositório
-(via `refs/.gitkeep`). Detalhes em [docs/arquitetura.md](docs/arquitetura.md#pasta-refs).
+A local folder for **references that AI assistants (Claude Code, Cursor etc.) should be
+able to read**: library documentation, game data, build examples, screenshots, PDFs.
+Its content **does not go to git**; only the folder exists in the repository (through
+`refs/.gitkeep`). Details in [docs/architecture.md](docs/architecture.md#the-refs-folder).
 
-## Documentação
+## Documentation
 
-- [Arquitetura](docs/arquitetura.md)
-- [Variáveis de ambiente](docs/variaveis-de-ambiente.md)
-- [data_warframe: dados oficiais da DE](docs/data-warframe.md)
-- [Qualidade: testes, auditoria e cobertura](docs/qualidade.md)
-- [Deploy em produção](docs/deploy.md)
-- [Como contribuir](CONTRIBUTING.md)
+- [Architecture](docs/architecture.md)
+- [Environment variables](docs/environment-variables.md)
+- [data_warframe: DE's official data](docs/data-warframe.md)
+- [Quality: tests, audit and coverage](docs/quality.md)
+- [Production deploy](docs/deploy.md)
+- [How to contribute](CONTRIBUTING.md)
 
-## Licença
+## License
 
-Distribuído sob a licença [MIT](LICENSE).
+Distributed under the [MIT](LICENSE) license.

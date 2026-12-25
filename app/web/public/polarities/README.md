@@ -1,10 +1,10 @@
-# Ícones de polaridade
+# Polarity icons
 
-Os ícones de polaridade do jogo, baixados da
-[WARFRAME Wiki oficial](https://wiki.warframe.com/w/Polarity). A DE não publica
-esses ícones no PublicExport.
+The game's polarity icons, downloaded from the
+[official WARFRAME Wiki](https://wiki.warframe.com/w/Polarity). DE does not publish
+these icons in PublicExport.
 
-| Arquivo | Página na wiki |
+| File | Wiki page |
 |---|---|
 | `madurai.svg` | [File:Madurai Pol(xBlack).svg](https://wiki.warframe.com/w/File:Madurai_Pol(xBlack).svg) |
 | `vazarin.svg` | [File:Vazarin Pol(xBlack).svg](https://wiki.warframe.com/w/File:Vazarin_Pol(xBlack).svg) |
@@ -14,16 +14,16 @@ esses ícones no PublicExport.
 | `penjaga.svg` | [File:Penjaga Pol(xBlack).svg](https://wiki.warframe.com/w/File:Penjaga_Pol(xBlack).svg) |
 | `umbra.svg` | [File:Umbra Pol(xBlack).svg](https://wiki.warframe.com/w/File:Umbra_Pol(xBlack).svg) |
 
-**Direitos:** são arte do jogo, © Digital Extremes. A wiki os publica como
-*fair use*, não sob a licença CC do texto dela. O site usa da mesma forma que as
-imagens oficiais de itens e mods: projeto de fã, sem fins comerciais.
+**Rights:** they are game art, © Digital Extremes. The wiki publishes them as *fair use*,
+not under the CC license of its text. The site uses them the same way as the official
+item and mod images: a non-commercial fan project.
 
-**Formato:** SVG monocromático (preto). O site pinta o ícone com a cor do
-contexto via `mask` (classe `.pol-img`), e o arquivo nunca é inserido no DOM.
+**Format:** monochrome SVG (black). The site paints the icon with the surrounding color
+through `mask` (`.pol-img` class), and the file is never inserted into the DOM.
 
-**Para voltar aos desenhos próprios:** desligue `OFFICIAL_POLARITY_ICONS` em
-`src/components/Icons.tsx`. As polaridades `universal` e `any` não têm arquivo
-aqui e sempre usam o desenho próprio.
+**To go back to the site's own drawings:** turn off `OFFICIAL_POLARITY_ICONS` in
+`src/components/Icons.tsx`. The `universal` and `any` polarities have no file here and
+always use the site's own drawing.
 
-**Para atualizar:** baixe de novo os arquivos das páginas acima (link
-"Original file") com os mesmos nomes.
+**To update:** download the files again from the pages above ("Original file" link),
+keeping the same names.
