@@ -104,16 +104,21 @@ o seu `.gitignore`.
 
   | Rota | Tela |
   |---|---|
-  | `/` | Maestria: o que o jogador tem e já mestrou, o XP e o MR equivalente, e onde cada item cai |
+  | `/` | Página inicial, com uma demonstração. Quem já marcou algo vai direto para `/arsenal` |
+  | `/about` | A mesma página inicial, sem o desvio |
+  | `/mastery` | Como ganhar maestria, resumido da wiki, e onde marcar cada coisa |
+  | `/arsenal` | Arsenal: o que o jogador tem e já mestrou, o XP e o MR equivalente, e onde cada item cai |
   | `/planets` | Planetas: missões e Junções por planeta, no mapa normal e no Steel Path (`?v=steel`), e Intrínsecos (`?v=intrinsics`) |
-  | `/regions` | Regiões: tudo que dá maestria, por região ou por update (`?by=update&g=38`) |
-  | `/mods` | Coleção de mods: os que o jogador tem e onde cai o que falta |
-  | `/arsenal` | Arsenal: warframes, primárias, secundárias e corpo a corpo, com busca |
+  | `/regions` | Regiões: tudo que dá maestria em cada região (`?g=tau`) |
+  | `/updates` | Por update: tudo que dá maestria em cada update (`?g=38`) |
   | `/item?u=<uniqueName>` | Item: imagem, atributos base, onde conseguir, dano por tipo ou habilidades e o link da wiki |
 
-- **Maestria e coleção:** pensadas para quem volta ao jogo.
-  - **Marcação:** cada item tem os botões "Tenho" e "Mestrado", e cada mod tem
-    "Tenho". Os filtros ("Falta mestrar", "Não tenho"...) mostram o que falta.
+- **Menu:** Maestria (com Arsenal, Planetas e Regiões no submenu) e Por update, em
+  `src/components/Nav.tsx`. `/mods` saiu do site e leva para `/mastery`; as
+  rotas `/api/mods` e `/api/arsenal` do back continuam. Os mods já marcados ficam no progresso salvo.
+- **Maestria:** pensada para quem volta ao jogo.
+  - **Marcação:** cada item tem os botões "Tenho" e "Mestrado". Os
+    filtros ("Falta mestrar", "Não tenho"...) mostram o que falta.
   - **XP e MR:** o XP de cada item vem do serviço (`mastery_xp`). A soma inclui o
     mapa, o Steel Path e os Intrínsecos (`src/lib/starChart.ts`), e
     `src/lib/mastery.ts` a converte no MR equivalente. Com o MR do jogador
@@ -136,9 +141,9 @@ o seu `.gitignore`.
   página sem "Relic" (`Lith_V20`). Para isso, o back devolve o `name_en` de cada
   item e mod. O link aparece nos cards, no painel lateral, na página do item e
   em cada relíquia.
-- **Idioma:** os botões PT / EN do topo trocam os textos do site e os que vêm da
+- **Idioma:** os botões EN / PT do topo trocam os textos do site e os que vêm da
   DE (nomes, descrições, habilidades, efeitos dos mods). `src/lib/i18n.ts` guarda a
-  escolha no `localStorage` (`tennospath:lang`, padrão português), e os textos
+  escolha no `localStorage` (`tennospath:lang`, padrão inglês), e os textos
   ficam no próprio componente: `t('Fechar', 'Close')`. `src/lib/names.ts`
   escolhe o nome do item ou mod no idioma. Com o site em português, a busca
   também aceita o nome em inglês. Os links da wiki usam sempre o `name_en`.
