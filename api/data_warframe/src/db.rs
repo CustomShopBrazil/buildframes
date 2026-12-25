@@ -52,7 +52,10 @@ pub async fn connect_with(opts: PgConnectOptions) -> anyhow::Result<PgPool> {
     sqlx::query("CREATE SCHEMA IF NOT EXISTS warframe")
         .execute(&pool)
         .await?;
-    sqlx::migrate!("./migrations").run(&pool).await?;
+    // Num rollback o banco pode ter migrações mais novas que esta versão: sobe mesmo assim.
+    let mut migrator = sqlx::migrate!("./migrations");
+    migrator.set_ignore_missing(true);
+    migrator.run(&pool).await?;
     Ok(pool)
 }
 
