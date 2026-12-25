@@ -88,4 +88,12 @@ describe('progresso no navegador', () => {
     progress.setMr(4)
     expect(progress.isPersisted()).toBe(true)
   })
+
+  it('guarda o mapa e os Intrínsecos, e ignora valores inválidos', () => {
+    progress.setNodes('steel', ['SolNode27'], true)
+    progress.importJson(progress.exportJson())
+    expect(progress.get().steel).toEqual({ SolNode27: true })
+    const p = parseProgress({ version: 1, items: {}, mods: {}, nodes: { A: true, B: 1 }, steel: 'x', intrinsics: { tactical: 10, command: 11 } })
+    expect([p.nodes, p.steel, p.intrinsics]).toEqual([{ A: true }, {}, { tactical: 10 }])
+  })
 })

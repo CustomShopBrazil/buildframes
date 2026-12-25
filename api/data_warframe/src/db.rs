@@ -18,14 +18,24 @@ use crate::parse::{
 };
 use crate::{
     regions,
-    wiki_data::{Release, Update, Versions},
+    wiki_data::{Node, Release, Update, Versions},
 };
 
 pub const SCHEMA: &str = "warframe";
 
 /// Versão da normalização/conversão. Aumente ao mudar o parser: os exports são
 /// reprocessados na próxima sincronização, mesmo sem update da DE.
-pub const PARSER_VERSION: i32 = 3;
+pub const PARSER_VERSION: i32 = 4;
+
+/// O que vem da wiki tem versão própria (`EXTRACTOR_VERSION`, `READER_VERSION`): mudar o
+/// parser dos exports não obriga a reler centenas de páginas.
+fn parser_version(export: &str) -> i32 {
+    if export.starts_with("wiki_") {
+        3
+    } else {
+        PARSER_VERSION
+    }
+}
 
 /// Conecta com `search_path = warframe`, cria o schema e roda as migrações.
 pub async fn connect(url: &str) -> anyhow::Result<PgPool> {
@@ -42,7 +52,10 @@ pub async fn connect_with(opts: PgConnectOptions) -> anyhow::Result<PgPool> {
     sqlx::query("CREATE SCHEMA IF NOT EXISTS warframe")
         .execute(&pool)
         .await?;
-    sqlx::migrate!("./migrations").run(&pool).await?;
+    // Num rollback o banco pode ter migrações mais novas que esta versão: sobe mesmo assim.
+    let mut migrator = sqlx::migrate!("./migrations");
+    migrator.set_ignore_missing(true);
+    migrator.run(&pool).await?;
     Ok(pool)
 }
 
@@ -57,7 +70,7 @@ pub async fn export_hash(
     )
     .bind(export)
     .bind(locale)
-    .bind(PARSER_VERSION)
+    .bind(parser_version(export))
     .fetch_optional(pool)
     .await
 }
@@ -110,7 +123,7 @@ pub async fn save_export_hash(
     .bind(locale)
     .bind(file)
     .bind(hash)
-    .bind(PARSER_VERSION)
+    .bind(parser_version(export))
     .execute(&mut **tx)
     .await?;
     Ok(())
@@ -470,6 +483,33 @@ pub async fn replace_releases(
 
 /// uniqueName, nome em minúsculas, XP de maestria e texto da wiki.
 type RegionInput = (String, String, Option<i32>, Option<Vec<String>>);
+
+/// Troca as missões do mapa que dão maestria.
+pub async fn replace_nodes(
+    tx: &mut Transaction<'_, Postgres>,
+    nodes: &[Node],
+) -> sqlx::Result<u64> {
+    sqlx::query("DELETE FROM star_chart_nodes")
+        .execute(&mut **tx)
+        .await?;
+    let text = |f: fn(&Node) -> &str| nodes.iter().map(f).collect::<Vec<_>>();
+    let number = |f: fn(&Node) -> i32| nodes.iter().map(f).collect::<Vec<_>>();
+    Ok(sqlx::query(
+        "INSERT INTO star_chart_nodes (id, name, planet, mission_type, mastery_xp, min_level, max_level)
+         SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::int[], $6::int[], $7::int[])
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(text(|n| &n.id))
+    .bind(text(|n| &n.name))
+    .bind(text(|n| &n.planet))
+    .bind(text(|n| &n.mission_type))
+    .bind(number(|n| n.mastery_xp))
+    .bind(number(|n| n.min_level))
+    .bind(number(|n| n.max_level))
+    .execute(&mut **tx)
+    .await?
+    .rows_affected())
+}
 
 /// Recalcula de onde vem cada item que dá maestria.
 pub async fn rebuild_regions(pool: &PgPool) -> sqlx::Result<u64> {

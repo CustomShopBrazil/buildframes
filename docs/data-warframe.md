@@ -92,13 +92,16 @@ seções e **troca a tabela `drops` inteira** (~45 mil linhas).
   versão anterior.
 
 **Wiki (update de cada item):** `src/wiki_data.rs` lê os módulos de dados da wiki
-(`Module:Weapons/data/*`, `Module:Warframes/data`, `Module:Companions/data` e
-`Module:Version/data`). São tabelas Lua literais; nenhum código é executado. Eles
+(`Module:Weapons/data/*`, `Module:Warframes/data`, `Module:Companions/data`,
+`Module:Missions/data` e `Module:Version/data`). São tabelas Lua literais; nenhum código é executado. Eles
 só são baixados quando algum tem revisão nova.
 - **Item:** casado pelo nome ou pelo `InternalName` (= `uniqueName` da DE).
 - **Update:** cada versão entra no último update com nome próprio do mesmo número.
   A 38.5 fica em "Warframe: 1999", e a 31.7 em "Angels of the Zariman". Sem nome
   próprio, fica "Update 33".
+- **Mapa:** as missões e Junções com XP de maestria vão para `star_chart_nodes`. O
+  Steel Path dá o mesmo XP de novo. As missões sem XP (Dark Sectors, Lua, Void...)
+  ficam fora.
 - **Falhas:** ficam em `summary.wiki_data_error` e mantêm os dados anteriores.
 
 **Wiki (itens sem drop):** depois dos drops, o serviço cruza os itens que dão
@@ -138,6 +141,8 @@ guarda o texto em `Nome/Main`:
 warframes, companheiros, Archwings, Necramechs e K-Drives, e 100 para as armas. Nas
 modulares, conta só a peça que dá maestria (ponta da Zaw, câmara da Kitgun, prisma do
 Amp...). `NULL` = não dá (armas exaltadas, outras peças).
+O Plexus não está em nenhum export da DE, então o parser o acrescenta. A lista foi
+conferida com a [checklist da wiki](https://wiki.warframe.com/w/Mastery_Rank_Checklist).
 
 **Uma sincronização por vez:** o serviço usa um lock do próprio Postgres
 (`pg_try_advisory_lock`). Mesmo com várias instâncias rodando, só uma
@@ -218,7 +223,7 @@ Porta `DATA_WF_PORT` (padrão 8081).
 | GET | `/items`, `/items/{unique_name}` | Warframes e armas (ver abaixo) |
 | GET | `/drops?for={unique_name}` | Onde cai um warframe, arma (com as partes) ou mod |
 | GET | `/drops?name={nome}` | Onde cai algo pelo nome em inglês da tabela, como uma relíquia (`Axi A1 Relic`) |
-| GET | `/mastery?locale=` | Tudo que dá maestria (`items`, com `mastery_xp`, `update` e `regions`) e os updates do jogo (`updates`, do mais novo para o mais antigo) |
+| GET | `/mastery?locale=` | Tudo que dá maestria: `items` (com `mastery_xp`, `update` e `regions`), as missões do mapa (`nodes`) e os updates do jogo (`updates`, do mais novo para o mais antigo) |
 | GET | `/sync/status` | Última execução, última execução com sucesso e hash atual de cada export |
 | POST | `/sync` | Sincroniza agora e devolve o relatório. Responde `409` se já houver uma em andamento. Exige `Authorization: Bearer <DATA_WF_ADMIN_TOKEN>` quando o token está definido. |
 
@@ -353,6 +358,7 @@ A conexão usa `search_path=warframe`, e o schema e as migrações
 | `wiki_acquisition` | Texto de aquisição da wiki para os itens sem drop: título, URL, revisão lida e parágrafos |
 | `game_updates` | Updates do jogo: nome, número e data |
 | `wiki_releases` | Update em que cada item saiu, segundo a wiki |
+| `star_chart_nodes` | Missões e Junções que dão maestria: planeta, tipo, nível e XP |
 | `item_regions` | Regiões de onde vem cada item que dá maestria |
 | `sync_runs` | Histórico de sincronizações |
 

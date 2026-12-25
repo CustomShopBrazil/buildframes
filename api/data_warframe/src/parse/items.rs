@@ -152,7 +152,8 @@ pub struct Item {
     /// `warframe`, `weapon` ou `companion`.
     pub kind: &'static str,
     /// warframe, primary, secondary, melee, archwing, necramech, archgun, archmelee,
-    /// companion (armas de companheiro), pet (companheiros), zaw, kitgun, amp, kdrive, other.
+    /// companion (armas robóticas), sentinel, moa, hound, beast, plexus, zaw, kitgun, amp,
+    /// kdrive, other.
     pub category: String,
     pub name: String,
     pub description: Option<String>,
@@ -238,8 +239,10 @@ fn modular_part(path: &str) -> Option<(&'static str, i32)> {
         Some(("kitgun", 100))
     } else if has("/OperatorAmplifiers/") && has("Barrel") {
         Some(("amp", 100))
-    } else if has("/MoaPetHead") || has("/ZanukaPetPartHead") {
-        Some(("pet", 200))
+    } else if has("/MoaPetHead") {
+        Some(("moa", 200))
+    } else if has("/ZanukaPetPartHead") {
+        Some(("hound", 200))
     } else if has("/HoverboardParts/") && path.ends_with("Deck") {
         Some(("kdrive", 200))
     } else {
@@ -448,22 +451,44 @@ pub struct RawCompanion {
     pub product_category: String,
 }
 
-/// `ExportSentinels` → sentinelas, kubrows, kavats, predasites e vulpaphylas.
+/// O Plexus (mods do Railjack) dá maestria, mas a DE não o publica em nenhum export.
+fn plexus() -> Item {
+    Item {
+        unique_name: "/Lotus/Types/Game/CrewShip/RailJack/DefaultHarness".into(),
+        kind: KIND_COMPANION, // o perfil do jogo também o soma nos companheiros
+        category: "plexus".into(),
+        name: "Plexus".into(),
+        description: None,
+        passive: None,
+        mastery_req: 0,
+        mastery_xp: Some(6000),
+        buildable: false,
+        codex_secret: false,
+        stats: json!({}),
+        abilities: Vec::new(),
+    }
+}
+
+/// `ExportSentinels` → sentinelas, kubrows, kavats, predasites e vulpaphylas, mais o Plexus.
 pub fn companions(raw: &Value) -> Vec<(Item, Value)> {
-    typed::<RawCompanion>(raw, "ExportSentinels")
+    let mut found: Vec<(Item, Value)> = typed::<RawCompanion>(raw, "ExportSentinels")
         .into_iter()
         .map(|(c, v)| {
-            // dos invocados por warframe, só a Venari (Khora) conta para a maestria
-            let counts = c.product_category != "SpecialItems" || c.unique_name.contains("/Khora/");
+            // inclui os das warframes: Venari (Khora) e Laika (Brysko)
+            let category = match c.product_category.as_str() {
+                "Sentinels" => "sentinel",
+                _ if c.unique_name.contains("/Hound/") => "hound",
+                _ => "beast",
+            };
             let item = Item {
                 unique_name: c.unique_name,
                 kind: KIND_COMPANION,
-                category: "pet".into(),
+                category: category.into(),
                 name: clean_name(&c.name),
                 description: c.description,
                 passive: None,
                 mastery_req: 0,
-                mastery_xp: counts.then_some(6000),
+                mastery_xp: Some(6000),
                 buildable: false,
                 codex_secret: c.codex_secret,
                 stats: json!({
@@ -473,7 +498,11 @@ pub fn companions(raw: &Value) -> Vec<(Item, Value)> {
             };
             (item, v)
         })
-        .collect()
+        .collect();
+    if !found.is_empty() {
+        found.push((plexus(), json!({})));
+    }
+    found
 }
 
 /// `ExportManifest` → (uniqueName, textureLocation).
@@ -654,11 +683,10 @@ mod tests {
             { "uniqueName": "/Lotus/Powersuits/Khora/Kavat/K", "name": "Venari", "productCategory": "SpecialItems" },
             { "uniqueName": "/Lotus/Powersuits/Brysko/Hound/B", "name": "Laika", "productCategory": "SpecialItems" }
         ]});
-        let xp: Vec<_> = companions(&raw)
-            .into_iter()
-            .map(|(i, _)| i.mastery_xp)
-            .collect();
-        assert_eq!(xp, [Some(6000), Some(6000), None]);
+        let found = companions(&raw);
+        let categories: Vec<_> = found.iter().map(|(i, _)| i.category.as_str()).collect();
+        assert_eq!(categories, ["sentinel", "beast", "hound", "plexus"]);
+        assert!(found.iter().all(|(i, _)| i.mastery_xp == Some(6000)));
     }
 
     #[test]

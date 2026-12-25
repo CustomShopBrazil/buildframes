@@ -45,8 +45,9 @@ describe('Idioma', () => {
   it('maestria mostra e ordena pelo nome no idioma escolhido', async () => {
     const item = (id: string, name: string, name_en: string) => ({
       unique_name: id, name, name_en, category: 'primary', image: null, mastery_req: 0, weapon_class: 'rifle', max_rank: 30,
+      mastery_xp: 3000, buildable: true, update: null, regions: [],
     })
-    mockFetch({ '/api/arsenal': [item('/B', 'Zarabatana', 'Arrow'), item('/A', 'Arco', 'Zebra')] })
+    mockFetch({ '/api/mastery': { updates: [], nodes: [], items: [item('/B', 'Zarabatana', 'Arrow'), item('/A', 'Arco', 'Zebra')] } })
     renderAt('/')
     const cards = (re: RegExp) => screen.getAllByRole('button', { name: re }).map((b) => b.getAttribute('aria-label'))
     await screen.findByText('Arco')

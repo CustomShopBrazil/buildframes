@@ -194,7 +194,8 @@ async fn maestria_repassa_o_idioma_e_so_guarda_resposta_completa(
     let body = |updates: Value| {
         ResponseTemplate::new(200).set_body_json(json!({
             "updates": updates,
-            "items": [{ "name": "Brysko", "update": "45", "regions": ["tau"] }]
+            "items": [{ "name": "Brysko", "update": "45", "regions": ["tau"] }],
+            "nodes": [{ "id": "SolNode27" }]
         }))
     };
     let on = || {

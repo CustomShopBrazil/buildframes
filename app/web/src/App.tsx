@@ -6,6 +6,7 @@ import Arsenal from './pages/Arsenal'
 import ItemPage from './pages/ItemPage'
 import Mastery from './pages/Mastery'
 import ModsCollection from './pages/ModsCollection'
+import Planets from './pages/Planets'
 import Regions from './pages/Regions'
 
 export default function App() {
@@ -23,6 +24,7 @@ export default function App() {
           <NavLink to="/" end>
             {t('Maestria', 'Mastery')}
           </NavLink>
+          <NavLink to="/planets">{t('Planetas', 'Planets')}</NavLink>
           <NavLink to="/regions">{t('Regiões', 'Regions')}</NavLink>
           <NavLink to="/mods">Mods</NavLink>
           <NavLink to="/arsenal">Arsenal</NavLink>
@@ -34,6 +36,7 @@ export default function App() {
       <main>
         <Routes>
           <Route path="/" element={<Mastery />} />
+          <Route path="/planets" element={<Planets />} />
           <Route path="/regions" element={<Regions />} />
           <Route path="/mods" element={<ModsCollection />} />
           <Route path="/arsenal" element={<Arsenal />} />

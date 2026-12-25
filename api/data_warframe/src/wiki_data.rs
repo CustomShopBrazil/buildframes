@@ -17,10 +17,12 @@ pub const ITEM_MODULES: [&str; 8] = [
     "Module:Weapons/data/companion",
     "Module:Weapons/data/modular",
 ];
+/// Página com as missões do mapa.
+pub const MISSION_MODULE: &str = "Module:Missions/data";
 /// Página com as versões do jogo.
 pub const VERSION_MODULE: &str = "Module:Version/data";
 /// Aumente ao mudar a leitura: os módulos são relidos mesmo sem revisão nova.
-pub const READER_VERSION: &str = "1";
+pub const READER_VERSION: &str = "2";
 
 /// Uma tabela Lua literal: campos com texto/número e a lista sem chave.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -159,6 +161,37 @@ pub fn releases(src: &str) -> Vec<Release> {
                 unique_name: t.get("InternalName").unwrap_or_default().to_string(),
                 name: t.get("Name")?.to_string(),
                 introduced: t.get("Introduced")?.to_string(),
+            })
+        })
+        .collect()
+}
+
+/// Missão ou Junção do mapa que dá XP de maestria.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Node {
+    pub id: String,
+    pub name: String,
+    pub planet: String,
+    pub mission_type: String,
+    pub mastery_xp: i32,
+    pub min_level: i32,
+    pub max_level: i32,
+}
+
+/// Missões do módulo que dão maestria. As outras (Dark Sectors, Lua, Void...) ficam fora.
+pub fn nodes(src: &str) -> Vec<Node> {
+    let number = |t: &Table, key: &str| t.get(key).and_then(|v| v.parse().ok());
+    tables(src)
+        .iter()
+        .filter_map(|t| {
+            Some(Node {
+                id: t.get("InternalName")?.to_string(),
+                name: t.get("Name")?.to_string(),
+                planet: t.get("Planet")?.to_string(),
+                mission_type: t.get("Type")?.to_string(),
+                mastery_xp: number(t, "MasteryExp").filter(|xp| *xp > 0)?,
+                min_level: number(t, "MinLevel").unwrap_or_default(),
+                max_level: number(t, "MaxLevel").unwrap_or_default(),
             })
         })
         .collect()
@@ -326,6 +359,27 @@ return {
         assert_eq!(
             r[0].unique_name,
             "/Lotus/Weapons/Lasria/AK47/TC2024AK47Weapon"
+        );
+    }
+
+    #[test]
+    fn so_as_missoes_que_dao_maestria() {
+        let src = r#"local MissionData = { ["MissionDetails"] = {
+            { Name = "E Prime", Planet = "Earth", Type = "Exterminate", MinLevel = 1, MaxLevel = 3, MasteryExp = 24, InternalName = "SolNode27", NextNodes = { "Mariana" } },
+            { Name = "Coba", Planet = "Earth", Type = "Defense", MinLevel = 6, MaxLevel = 16, MasteryExp = 0, InternalName = "ClanNode2" },
+            { Name = "Mars Junction", Planet = "Earth", Type = "Solar Rail Junction", MinLevel = 1, MaxLevel = 1, MasteryExp = 1000, InternalName = "EarthToMarsJunction" },
+        } }
+        for i, obj in ipairs(MissionData["MissionDetails"]) do end"#;
+        let found: Vec<_> = nodes(src)
+            .into_iter()
+            .map(|n| (n.id, n.mastery_xp, n.max_level))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("SolNode27".to_string(), 24, 3),
+                ("EarthToMarsJunction".to_string(), 1000, 1)
+            ]
         );
     }
 

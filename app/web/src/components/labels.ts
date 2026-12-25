@@ -8,14 +8,37 @@ export const CATEGORIES: { id: Category; label: Text }[] = [
   { id: 'melee', label: ['Corpo a corpo', 'Melee'] },
 ]
 
+/** Tudo que dá maestria, na ordem da checklist da wiki. */
+export const MASTERY_CATEGORIES: { id: string; label: Text }[] = [
+  ...CATEGORIES,
+  { id: 'sentinel', label: ['Sentinelas', 'Sentinels'] },
+  { id: 'moa', label: ['MOAs', 'MOAs'] },
+  { id: 'hound', label: ['Hounds', 'Hounds'] },
+  { id: 'beast', label: ['Kubrows, Kavats e outros', 'Kubrows, Kavats and others'] },
+  { id: 'companion', label: ['Armas robóticas', 'Robotic weapons'] },
+  { id: 'amp', label: ['Amps (prismas)', 'Amps (prisms)'] },
+  { id: 'kitgun', label: ['Kitguns (câmaras)', 'Kitguns (chambers)'] },
+  { id: 'zaw', label: ['Zaws (pontas)', 'Zaws (strikes)'] },
+  { id: 'archwing', label: ['Archwings', 'Archwings'] },
+  { id: 'archgun', label: ['Armas de Archwing', 'Arch-guns'] },
+  { id: 'archmelee', label: ['Armas brancas de Archwing', 'Arch-melee'] },
+  { id: 'necramech', label: ['Necramechs', 'Necramechs'] },
+  { id: 'kdrive', label: ['K-Drives', 'K-Drives'] },
+  { id: 'plexus', label: ['Plexus (Railjack)', 'Plexus (Railjack)'] },
+]
+
 const CATEGORY_LABEL: Record<string, Text> = {
   warframe: ['Warframe', 'Warframe'],
   primary: ['Primária', 'Primary'],
   secondary: ['Secundária', 'Secondary'],
   melee: ['Corpo a corpo', 'Melee'],
-  // só na página de regiões
-  pet: ['Companheiro', 'Companion'],
-  companion: ['Arma de companheiro', 'Companion weapon'],
+  // fora do arsenal
+  sentinel: ['Sentinela', 'Sentinel'],
+  moa: ['MOA', 'MOA'],
+  hound: ['Hound', 'Hound'],
+  beast: ['Companheiro animal', 'Beast companion'],
+  companion: ['Arma robótica', 'Robotic weapon'],
+  plexus: ['Plexus (Railjack)', 'Plexus (Railjack)'],
   archwing: ['Archwing', 'Archwing'],
   archgun: ['Arma de Archwing', 'Arch-gun'],
   archmelee: ['Arma branca de Archwing', 'Arch-melee'],

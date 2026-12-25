@@ -8,7 +8,7 @@ use data_warframe::{
     http::{AppState, router},
     sync::{SyncOutcome, SyncReport},
     wiki::WikiClient,
-    wiki_data::{ITEM_MODULES, VERSION_MODULE},
+    wiki_data::{ITEM_MODULES, MISSION_MODULE, VERSION_MODULE},
 };
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
@@ -199,7 +199,10 @@ async fn sem_tabela_de_drops_nao_le_as_paginas_da_wiki(_: PgPoolOptions, opts: P
 
 /// Módulos de dados falsos: só as armas primárias têm itens.
 async fn fake_modules(server: &MockServer, content_reads: u64) {
-    let titles: Vec<&str> = [VERSION_MODULE].into_iter().chain(ITEM_MODULES).collect();
+    let titles: Vec<&str> = [VERSION_MODULE, MISSION_MODULE]
+        .into_iter()
+        .chain(ITEM_MODULES)
+        .collect();
     let ids: Vec<Value> = titles
         .iter()
         .map(|t| json!({ "title": t, "revisions": [{ "revid": 5 }] }))
@@ -217,6 +220,9 @@ async fn fake_modules(server: &MockServer, content_reads: u64) {
         let lua = match title {
             VERSION_MODULE => {
                 r#"{ { Name = "Update 38.0", Aliases = { "38", "38.0", "Warframe: 1999" }, ShortName = "U38", Date = "2024-12-13" } }"#
+            }
+            MISSION_MODULE => {
+                r#"{ { Name = "E Prime", Planet = "Earth", Type = "Exterminate", MinLevel = 1, MaxLevel = 3, MasteryExp = 24, InternalName = "SolNode27" } }"#
             }
             "Module:Weapons/data/primary" => {
                 r#"return { Hek = { Name = "Hek", InternalName = "/Lotus/Weapons/Tenno/Shotgun/QuadShotgun", Introduced = "38.0.2" } }"#
@@ -273,6 +279,13 @@ async fn rota_de_maestria_cruza_update_e_regiao(_: PgPoolOptions, opts: PgConnec
     assert_eq!(
         body["updates"],
         json!([{ "id": "38", "name": "Warframe: 1999", "number": "38", "released": "2024-12-13" }])
+    );
+    assert_eq!(
+        body["nodes"],
+        json!([{
+            "id": "SolNode27", "name": "E Prime", "planet": "Earth", "mission_type": "Exterminate",
+            "mastery_xp": 24, "min_level": 1, "max_level": 3
+        }])
     );
     let find = |name: &str| {
         let items = body["items"].as_array().unwrap();

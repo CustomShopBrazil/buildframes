@@ -1011,6 +1011,80 @@ button.mod-card:hover {
 .mastery-card .note-line {
   color: var(--dim);
 }
+.group .bar {
+  display: flex;
+}
+.group .bar i.owned {
+  background: rgba(111, 211, 196, 0.45);
+}
+.chart-tabs {
+  margin-bottom: 20px;
+}
+.only-pending {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: 13px;
+}
+.planet header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-bottom: 10px;
+}
+.planet header h3 {
+  margin: 0;
+}
+.planet header .btn {
+  margin-left: auto;
+}
+.node-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.node {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  padding: 8px 10px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.node:hover {
+  border-color: var(--line-strong);
+}
+.node:has(input:checked) {
+  border-color: var(--gold);
+  background: rgba(214, 180, 108, 0.1);
+}
+.node input[type='checkbox'],
+.only-pending input {
+  accent-color: var(--gold);
+}
+.node-name {
+  flex: 1;
+}
+.node-name small {
+  display: block;
+  color: var(--dim);
+}
+.node .num {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.node .input {
+  width: 110px;
+}
+.node.junction .num {
+  color: var(--gold);
+}
+
 @media (max-width: 900px) {
   .group-scroll {
     max-height: 40vh;
@@ -1256,4 +1330,85 @@ button.mod-card:hover {
 }
 .wiki-acquisition .credit a {
   color: var(--muted);
+}
+
+/* confirmação */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(3, 5, 9, 0.72);
+  backdrop-filter: blur(3px);
+  animation: modal-fade 0.15s ease-out;
+}
+.modal {
+  width: min(440px, 100%);
+  padding: 24px 26px;
+  background: var(--bg-2);
+  border-color: var(--line-strong);
+  animation: modal-in 0.18s ease-out;
+}
+.modal h2 {
+  margin: 0 0 10px;
+  color: var(--gold);
+}
+.modal p {
+  margin: 0 0 22px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.modal .actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.modal .btn.danger {
+  color: var(--debuff);
+  border-color: var(--debuff);
+}
+.modal .btn.danger:hover {
+  color: #1a0b08;
+}
+/* o recorte do botão esconderia o contorno de fora */
+.modal .btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+}
+@keyframes modal-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop,
+  .modal {
+    animation: none;
+  }
+}
+
+/* cinco abas não cabem ao lado do logo em telas estreitas */
+@media (max-width: 1000px) {
+  .topbar {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 10px;
+  }
+  .topbar .nav {
+    order: 1;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .topbar .source {
+    display: none;
+  }
 }

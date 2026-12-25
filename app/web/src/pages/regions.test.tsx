@@ -10,6 +10,7 @@ const item = (name: string, over: Partial<MasteryItem>): MasteryItem => ({
   max_rank: 30, mastery_xp: 3000, buildable: true, update: null, regions: ['other'], ...over,
 })
 const catalog: MasteryCatalog = {
+  nodes: [],
   updates: [
     { id: '45', name: 'Warframe: Tau', number: '45', released: '2026-12-09' },
     { id: '38', name: 'Warframe: 1999', number: '38', released: '2024-12-13' },
@@ -19,7 +20,7 @@ const catalog: MasteryCatalog = {
     item('Brysko', { category: 'warframe', mastery_xp: 6000, update: '45', regions: ['tau'] }),
     item('Rauta Prime', { update: '45', regions: ['relics'] }),
     item('AX-52', { update: '38', regions: ['hollvania'] }),
-    item('Wyrm', { category: 'pet', weapon_class: null, mastery_xp: 6000, buildable: false, regions: ['market', 'futuro'] }),
+    item('Wyrm', { category: 'sentinel', weapon_class: null, mastery_xp: 6000, buildable: false, regions: ['market', 'futuro'] }),
   ],
 }
 const cards = () => screen.queryAllByRole('button', { name: /^Detalhes de/ }).map((b) => b.getAttribute('aria-label')!.slice(12))
@@ -71,7 +72,7 @@ describe('Regiões', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Detalhes de Wyrm' }))
     const drawer = screen.getByRole('dialog', { name: 'Wyrm' })
     expect(within(drawer).getByText('Mercado')).toBeInTheDocument()
-    expect(within(drawer).getByText('Companheiro')).toBeInTheDocument()
+    expect(within(drawer).getByText('Sentinela')).toBeInTheDocument()
     expect(within(drawer).queryByRole('link', { name: 'Ver atributos' })).not.toBeInTheDocument()
     expect(await within(drawer).findByText(/Não aparece na tabela de drops/)).toBeInTheDocument()
   })

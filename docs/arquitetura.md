@@ -105,6 +105,7 @@ o seu `.gitignore`.
   | Rota | Tela |
   |---|---|
   | `/` | Maestria: o que o jogador tem e já mestrou, o XP e o MR equivalente, e onde cada item cai |
+  | `/planets` | Planetas: missões e Junções por planeta, no mapa normal e no Steel Path (`?v=steel`), e Intrínsecos (`?v=intrinsics`) |
   | `/regions` | Regiões: tudo que dá maestria, por região ou por update (`?by=update&g=38`) |
   | `/mods` | Coleção de mods: os que o jogador tem e onde cai o que falta |
   | `/arsenal` | Arsenal: warframes, primárias, secundárias e corpo a corpo, com busca |
@@ -113,16 +114,16 @@ o seu `.gitignore`.
 - **Maestria e coleção:** pensadas para quem volta ao jogo.
   - **Marcação:** cada item tem os botões "Tenho" e "Mestrado", e cada mod tem
     "Tenho". Os filtros ("Falta mestrar", "Não tenho"...) mostram o que falta.
-  - **XP e MR:** `src/lib/mastery.ts` calcula o XP de cada item (warframe 200
-    por rank, arma 100 por rank) e o MR equivalente. Com o MR do jogador
+  - **XP e MR:** o XP de cada item vem do serviço (`mastery_xp`). A soma inclui o
+    mapa, o Steel Path e os Intrínsecos (`src/lib/starChart.ts`), e
+    `src/lib/mastery.ts` a converte no MR equivalente. Com o MR do jogador
     preenchido, os itens que exigem MR maior ficam marcados.
   - **Onde conseguir:** `src/components/Drops.tsx` agrupa os drops por parte e
     junta os refinamentos de cada relíquia. Também avisa quando a relíquia está
     fora de circulação (vaulted) e mostra onde ela cai. Nos itens que não estão
     na tabela, mostra o texto de aquisição da wiki oficial (em inglês), com o
     crédito e a licença CC BY-NC-SA 3.0.
-- **Regiões e updates:** inclui o que a tela de Maestria não conta (companheiros,
-  Archwing, Necramechs e peças modulares). `src/lib/regions.ts` tem os nomes e a
+- **Regiões e updates:** `src/lib/regions.ts` tem os nomes e a
   ordem das regiões; os ids vêm de `api/data_warframe/src/regions.rs`. Uma região
   nova no serviço aparece pelo id até ganhar um nome aqui.
 - **Progresso sem login:** `src/lib/progress.ts` guarda tudo no `localStorage`
@@ -180,7 +181,7 @@ o seu `.gitignore`.
 | GET | `/api/items/{unique_name}` | Um warframe ou arma, com atributos e habilidades |
 | GET | `/api/mods` | Todos os mods colecionáveis, um por nome (sem PvP, iniciante ou riven) |
 | GET | `/api/drops?for=<unique_name>` | Onde cai o item (com as partes) ou o mod, pela tabela oficial |
-| GET | `/api/mastery` | Tudo que dá maestria, com o update e as regiões de cada item |
+| GET | `/api/mastery` | Os itens que dão maestria, com update e regiões, e as missões do mapa (`nodes`) |
 | GET | `/api/drops?name=<nome>` | Onde cai algo pelo nome em inglês, como uma relíquia |
 
 Todas as rotas do catálogo aceitam `locale` (padrão `pt`). Se o data_warframe
@@ -213,7 +214,7 @@ Logs controlados por `RUST_LOG` (padrão no `mise.toml`: `info,buildsframe_api=d
 | GET | `/items` | Warframes e armas (`kind`, `category`, `q`, `buildable`, `locale`...) |
 | GET | `/items/{unique_name}` | Um warframe ou arma |
 | GET | `/drops?for=` / `?name=` | Onde cai um item, parte, mod ou relíquia |
-| GET | `/mastery` | Tudo que dá maestria, com update e regiões |
+| GET | `/mastery` | Os itens que dão maestria, com update e regiões, e as missões do mapa |
 | GET | `/sync/status` | Última sincronização e hashes |
 | POST | `/sync` | Sincroniza agora |
 
@@ -305,7 +306,9 @@ Detalhes do `scripts/dev.sh`:
 7. Nada a fazer nas pipelines: os scripts de `scripts/qa/` encontram sozinhos
    toda pasta de `api/` com `Cargo.toml` e rodam check, tests, audit e coverage
    nela.
-8. Documentar as rotas na seção do serviço neste arquivo.
+8. Para ir à produção, incluir o serviço no `deploy.yml`, no
+   `deploy/docker-compose.prod.yml` e no `deploy/deploy.sh` ([deploy.md](deploy.md)).
+9. Documentar as rotas na seção do serviço neste arquivo.
 
 ## Próximos passos
 
@@ -315,4 +318,3 @@ Detalhes do `scripts/dev.sh`:
   (exports `ExportSentinels` e outros).
 - Arcanes na coleção (`ExportRelicArcane`).
 - Envio de e-mail pelo back, testado via Mailpit.
-- Build e imagens de produção.

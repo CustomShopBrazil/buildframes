@@ -1,0 +1,69 @@
+# Produção: copiado para o servidor pelo workflow .github/workflows/deploy.yml.
+# As variáveis vêm do .env ao lado deste arquivo, criado pelo deploy.sh no servidor.
+#
+# Só o web tem porta, e só em 127.0.0.1: o nginx do servidor faz o HTTPS e repassa para ela.
+# back, data-warframe e banco só existem na rede interna do Docker.
+name: tennopath
+
+x-comum: &comum
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  db:
+    <<: *comum
+    image: postgres:18-alpine
+    container_name: tennopath-db
+    mem_limit: 512m
+    environment:
+      POSTGRES_DB: tennopath
+      POSTGRES_USER: tennopath
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tennopath -d tennopath"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  data-warframe:
+    <<: *comum
+    image: ${DATA_IMAGE:?defina DATA_IMAGE no .env}
+    container_name: tennopath-data
+    mem_limit: 768m
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATA_WF_PORT: 8081
+      DATA_WF_DATABASE_URL: postgres://tennopath:${POSTGRES_PASSWORD}@db:5432/tennopath
+      DATA_WF_ADMIN_TOKEN: ${DATA_WF_ADMIN_TOKEN:?defina DATA_WF_ADMIN_TOKEN no .env}
+      RUST_LOG: info
+
+  back:
+    <<: *comum
+    image: ${BACK_IMAGE:?defina BACK_IMAGE no .env}
+    container_name: tennopath-back
+    mem_limit: 384m
+    stop_signal: SIGINT # o back só encerra de forma limpa com SIGINT
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      API_PORT: 8080
+      DATABASE_URL: postgres://tennopath:${POSTGRES_PASSWORD}@db:5432/tennopath
+      DATA_WARFRAME_URL: http://data-warframe:8081
+      RUST_LOG: info
+
+  web:
+    <<: *comum
+    image: ${WEB_IMAGE:?defina WEB_IMAGE no .env}
+    container_name: tennopath-web
+    mem_limit: 128m
+    depends_on: [back]
+    ports:
+      - "127.0.0.1:${WEB_PORT:?defina WEB_PORT no .env}:80"
+
+volumes:
+  pgdata:

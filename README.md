@@ -3,8 +3,11 @@
 Ajuda para quem volta a jogar **Warframe**: o que falta mestrar, quais mods
 faltam e onde conseguir cada um, com os dados oficiais da DE.
 
-- **Maestria:** todos os warframes e armas do jogo. O jogador marca o que tem e o
+- **Maestria:** tudo que dá maestria no jogo: warframes, armas, companheiros,
+  Archwing, Necramechs e peças modulares. O jogador marca o que tem e o
   que já mestrou e vê o que falta, o XP de maestria e o MR equivalente.
+- **Planetas e Steel Path:** as missões e Junções que dão maestria, por planeta, no
+  mapa normal e no Steel Path, e os Intrínsecos.
 - **Regiões e updates:** tudo que dá maestria em cada região (Tau, Höllvania,
   Zariman...) ou update do jogo, com o que falta em cada um.
 - **Mods:** a coleção inteira. O jogador marca os que tem.
@@ -105,6 +108,7 @@ buildsframe/
 │   └── data_warframe/ # dados oficiais da DE (Rust)
 ├── app/            # aplicações de front-end
 │   └── web/        # SPA em React
+├── deploy/         # produção: compose, script de deploy e modelo do nginx
 ├── docs/           # documentação do projeto
 ├── refs/           # referências locais para a IA (fora do git)
 ├── scripts/        # scripts usados pelas tarefas do mise
@@ -130,6 +134,9 @@ comenta o resultado no PR:
 | **Coverage** | `mise run test:coverage` | cobertura de testes dos serviços Rust e do front |
 
 Detalhes em [docs/qualidade.md](docs/qualidade.md).
+
+Cada merge na `master` publica o site em produção pela pipeline **Deploy**
+([docs/deploy.md](docs/deploy.md)).
 
 ## Commits
 
@@ -162,6 +169,7 @@ prints, PDFs. O conteúdo **não vai para o git**, só a pasta existe no reposit
 - [Variáveis de ambiente](docs/variaveis-de-ambiente.md)
 - [data_warframe: dados oficiais da DE](docs/data-warframe.md)
 - [Qualidade: testes, auditoria e cobertura](docs/qualidade.md)
+- [Deploy em produção](docs/deploy.md)
 - [Como contribuir](CONTRIBUTING.md)
 
 ## Licença

@@ -14,6 +14,11 @@ export type Progress = {
   items: Record<string, ItemStatus>
   /** uniqueName dos mods que o jogador tem. */
   mods: Record<string, true>
+  /** Missões completas no mapa normal e no Steel Path (id do nó). */
+  nodes: Record<string, true>
+  steel: Record<string, true>
+  /** Rank de cada classe de Intrínseco (1 a 10). Ausente = 0. */
+  intrinsics: Record<string, number>
   updated_at: string | null
 }
 
@@ -21,9 +26,20 @@ export const STORAGE_KEY = 'tennospath:progress:v1'
 /** Chave de quando o site se chamava BuildsFrame: migrada na primeira leitura. */
 export const LEGACY_STORAGE_KEY = 'buildsframe:progress:v1'
 
-const empty = (): Progress => ({ version: 1, mr: null, items: {}, mods: {}, updated_at: null })
+const empty = (): Progress => ({ version: 1, mr: null, items: {}, mods: {}, nodes: {}, steel: {}, intrinsics: {}, updated_at: null })
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** Backups antigos não têm os campos do mapa: ausente = vazio. */
+function parseSet(v: unknown): Record<string, true> {
+  const entries = isObject(v) ? Object.entries(v).filter(([, on]) => on === true) : []
+  return Object.fromEntries(entries.map(([k]) => [k, true as const]))
+}
+
+function parseRanks(v: unknown): Record<string, number> {
+  const valid = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 10
+  return isObject(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, number] => valid(e[1]))) : {}
+}
 
 /** Valida o JSON (salvo ou importado). Erro = formato inválido. */
 export function parseProgress(value: unknown): Progress {
@@ -42,6 +58,9 @@ export function parseProgress(value: unknown): Progress {
     mr,
     items,
     mods,
+    nodes: parseSet(value.nodes),
+    steel: parseSet(value.steel),
+    intrinsics: parseRanks(value.intrinsics),
     updated_at: typeof value.updated_at === 'string' ? value.updated_at : null,
   }
 }
@@ -117,6 +136,22 @@ export const progress = {
     if (owned) mods[uniqueName] = true
     else delete mods[uniqueName]
     write({ ...current, mods })
+  },
+  /** Marca ou desmarca missões do mapa normal ou do Steel Path. */
+  setNodes(mode: 'normal' | 'steel', ids: string[], done: boolean) {
+    const key = mode === 'steel' ? 'steel' : 'nodes'
+    const next = { ...current[key] }
+    for (const id of ids) {
+      if (done) next[id] = true
+      else delete next[id]
+    }
+    write({ ...current, [key]: next })
+  },
+  setIntrinsic(id: string, rank: number) {
+    const intrinsics = { ...current.intrinsics }
+    if (rank > 0) intrinsics[id] = rank
+    else delete intrinsics[id]
+    write({ ...current, intrinsics })
   },
   setMr(mr: number | null) {
     write({ ...current, mr })

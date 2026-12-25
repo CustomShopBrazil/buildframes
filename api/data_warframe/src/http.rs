@@ -393,6 +393,17 @@ struct UpdateRow {
 }
 
 #[derive(Serialize, sqlx::FromRow)]
+struct NodeRow {
+    id: String,
+    name: String,
+    planet: String,
+    mission_type: String,
+    mastery_xp: i32,
+    min_level: i32,
+    max_level: i32,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
 struct MasteryRow {
     unique_name: String,
     name: String,
@@ -412,7 +423,8 @@ struct MasteryRow {
     regions: Vec<String>,
 }
 
-/// `GET /mastery`: tudo que dá maestria, com o update em que saiu e de onde vem.
+/// `GET /mastery`: os itens que dão maestria, com o update em que saíram e de onde vêm, e
+/// as missões do mapa que dão XP (de novo, o mesmo tanto, no Steel Path).
 async fn list_mastery(
     State(s): State<AppState>,
     Query(p): Query<GetParams>,
@@ -440,7 +452,15 @@ async fn list_mastery(
     )
     .fetch_all(&s.pool)
     .await?;
-    Ok(Json(json!({ "updates": updates, "items": items })))
+    let nodes: Vec<NodeRow> = sqlx::query_as(
+        "SELECT id, name, planet, mission_type, mastery_xp, min_level, max_level
+         FROM star_chart_nodes ORDER BY planet, mission_type = 'Solar Rail Junction', name",
+    )
+    .fetch_all(&s.pool)
+    .await?;
+    Ok(Json(
+        json!({ "updates": updates, "items": items, "nodes": nodes }),
+    ))
 }
 
 // ---------- drops ----------

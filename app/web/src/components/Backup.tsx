@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react'
 import { t } from '../lib/i18n'
 import { progress } from '../lib/progress'
+import { ConfirmDialog } from './ConfirmDialog'
 
 /** Exportar / importar / apagar o progresso salvo no navegador. */
 export function Backup() {
   const file = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [asking, setAsking] = useState(false)
 
   const download = () => {
     const blob = new Blob([progress.exportJson()], { type: 'application/json' })
@@ -44,12 +46,7 @@ export function Backup() {
         </button>
         <button
           className="btn ghost danger"
-          onClick={() => {
-            if (window.confirm(t('Apagar todo o progresso salvo neste navegador?', 'Erase all progress saved in this browser?'))) {
-              progress.reset()
-              setMessage(t('Progresso apagado.', 'Progress erased.'))
-            }
-          }}
+          onClick={() => setAsking(true)}
         >
           {t('Apagar', 'Erase')}
         </button>
@@ -66,6 +63,21 @@ export function Backup() {
           }}
         />
       </div>
+      {asking && (
+        <ConfirmDialog
+          title={t('Apagar o progresso?', 'Erase your progress?')}
+          message={t(
+            'Some tudo que você marcou neste navegador: itens, mods, mapa e Intrínsecos. Não dá para desfazer. Exporte antes se quiser guardar uma cópia.',
+            'Everything you marked in this browser goes away: items, mods, star chart and intrinsics. This cannot be undone. Export first if you want a copy.',
+          )}
+          confirmLabel={t('Apagar tudo', 'Erase all')}
+          onConfirm={() => {
+            progress.reset()
+            setMessage(t('Progresso apagado.', 'Progress erased.'))
+          }}
+          onClose={() => setAsking(false)}
+        />
+      )}
       {message && (
         <p className="note" role="status">
           {message}
