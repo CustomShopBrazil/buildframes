@@ -1,4 +1,5 @@
 import { NavLink, Route, Routes } from 'react-router'
+import { BackupButton } from './components/Backup'
 import { Logo } from './components/Icons'
 import { LangSwitch } from './components/LangSwitch'
 import { t, useLang } from './lib/i18n'
@@ -31,7 +32,10 @@ export default function App() {
         </nav>
         <div className="spacer" />
         <span className="source">{t('Dados oficiais da Digital Extremes', 'Official Digital Extremes data')}</span>
-        <LangSwitch />
+        <div className="tools">
+          <LangSwitch />
+          <BackupButton />
+        </div>
       </header>
       <main>
         <Routes>

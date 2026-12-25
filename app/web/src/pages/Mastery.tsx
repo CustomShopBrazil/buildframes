@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api'
-import { Backup } from '../components/Backup'
+import { ProgressPanel } from '../components/Backup'
 import { MASTERY_CATEGORIES } from '../components/labels'
 import { ItemDrawer, MasteryCard } from '../components/MasteryCard'
 import { AsyncView, useAsync } from '../components/ui'
@@ -192,10 +192,7 @@ function MasteryBoard({ catalog: { items, nodes } }: { catalog: MasteryCatalog }
             ))}
           </ul>
         </nav>
-        <section className="panel">
-          <h3>Backup</h3>
-          <Backup />
-        </section>
+        <ProgressPanel />
       </aside>
 
       <div className="workbench">

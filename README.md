@@ -18,8 +18,8 @@ faltam e onde conseguir cada um, com os dados oficiais da DE.
   crédito.
 - **Wiki oficial:** cada item, mod e relíquia tem um link para a página dele na
   [wiki oficial](https://wiki.warframe.com), para mais detalhes.
-- **Sem login:** o progresso fica salvo no navegador, com exportar e importar
-  para backup.
+- **Sem login:** o progresso fica salvo no navegador, e o botão
+  **Salvar progresso**, no topo, baixa ou importa uma cópia em JSON.
 
 > O nome técnico `buildsframe` continua no banco, no projeto do Docker e nos
 > pacotes Rust. Isso evita perder os dados de desenvolvimento.

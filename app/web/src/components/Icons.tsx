@@ -12,6 +12,16 @@ export function Logo({ size = 28 }: { size?: number }) {
   )
 }
 
+/** Seta entrando na bandeja (baixar) ou saindo dela (`up`, importar). */
+export function TrayIcon({ up = false }: { up?: boolean }) {
+  return (
+    <svg width={14} height={14} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+      <path d={up ? 'M8 10.5V2M4.5 5.5 8 2l3.5 3.5' : 'M8 2v8.5M4.5 7 8 10.5 11.5 7'} />
+      <path d="M2 10.5V14h12v-3.5" />
+    </svg>
+  )
+}
+
 export const POLARITIES: Polarity[] = ['madurai', 'vazarin', 'naramon', 'zenurik', 'unairu', 'penjaga', 'umbra']
 
 export const POLARITY_LABEL: Record<Polarity, string> = {
