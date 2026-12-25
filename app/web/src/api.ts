@@ -1,3 +1,4 @@
+import { getLang } from './lib/i18n'
 import type { ArsenalItem, Category, Drops, Item, Mod } from './types'
 
 export type Health = { status: string; version: string }
@@ -30,14 +31,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 const q = encodeURIComponent
+/** O back responde em português por padrão. */
+const locale = () => (getLang() === 'en' ? '?locale=en' : '')
 
 export const api = {
   health: () => request<Health>('/health'),
+  /** Sem idioma: só o nome é traduzido, e a resposta já traz os dois (`name` e `name_en`). */
   arsenal: (category?: Category) =>
     request<ArsenalItem[]>(`/arsenal${category ? `?category=${category}` : ''}`),
-  item: (uniqueName: string) => request<Item>(`/items${uniqueName}`),
+  item: (uniqueName: string) => request<Item>(`/items${uniqueName}${locale()}`),
   /** Todos os mods colecionáveis (um por nome). */
-  allMods: () => request<Mod[]>('/mods'),
+  allMods: () => request<Mod[]>(`/mods${locale()}`),
   /** Onde cai um warframe, arma (e suas partes) ou mod. */
   drops: (uniqueName: string) => request<Drops>(`/drops?for=${q(uniqueName)}`),
   /** Onde cai algo pelo nome em inglês da tabela (ex.: uma relíquia). */

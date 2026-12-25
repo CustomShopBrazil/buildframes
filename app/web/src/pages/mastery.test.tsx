@@ -202,13 +202,14 @@ describe('Coleção de mods', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tenho Vitalidade' }))
     expect(progress.get().mods[vitality.unique_name]).toBe(true)
     // "Não tenho" é o padrão: o mod marcado sai da lista
-    expect(screen.queryByText('Vitalidade')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Vitalidade')).not.toBeInTheDocument())
     expect(screen.getByText('Você tem todos daqui. 🎉')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('tab', { name: 'Companheiros' }))
     expect(screen.getByText('Fetch')).toBeInTheDocument()
 
-    fireEvent.change(screen.getByLabelText('Buscar mod'), { target: { value: 'serr' } })
+    // a busca também aceita o nome em inglês
+    fireEvent.change(screen.getByLabelText('Buscar mod'), { target: { value: 'serration' } })
     fireEvent.click(screen.getByText('Serração'))
     const drawer = await screen.findByRole('dialog', { name: 'Serração' })
     const rows = await within(drawer).findAllByRole('listitem')

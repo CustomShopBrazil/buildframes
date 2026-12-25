@@ -1,11 +1,14 @@
 import { NavLink, Route, Routes } from 'react-router'
 import { Logo } from './components/Icons'
+import { LangSwitch } from './components/LangSwitch'
+import { t, useLang } from './lib/i18n'
 import Arsenal from './pages/Arsenal'
 import ItemPage from './pages/ItemPage'
 import Mastery from './pages/Mastery'
 import ModsCollection from './pages/ModsCollection'
 
 export default function App() {
+  useLang() // trocar o idioma renderiza o app todo de novo
   return (
     <div className="shell">
       <header className="topbar">
@@ -17,13 +20,14 @@ export default function App() {
         </NavLink>
         <nav className="nav">
           <NavLink to="/" end>
-            Maestria
+            {t('Maestria', 'Mastery')}
           </NavLink>
           <NavLink to="/mods">Mods</NavLink>
           <NavLink to="/arsenal">Arsenal</NavLink>
         </nav>
         <div className="spacer" />
-        <span className="source">Dados oficiais da Digital Extremes</span>
+        <span className="source">{t('Dados oficiais da Digital Extremes', 'Official Digital Extremes data')}</span>
+        <LangSwitch />
       </header>
       <main>
         <Routes>
@@ -31,7 +35,7 @@ export default function App() {
           <Route path="/mods" element={<ModsCollection />} />
           <Route path="/arsenal" element={<Arsenal />} />
           <Route path="/item" element={<ItemPage />} />
-          <Route path="*" element={<div className="panel empty">Página não encontrada.</div>} />
+          <Route path="*" element={<div className="panel empty">{t('Página não encontrada.', 'Page not found.')}</div>} />
         </Routes>
       </main>
     </div>

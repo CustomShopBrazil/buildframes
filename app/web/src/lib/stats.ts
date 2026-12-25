@@ -2,6 +2,7 @@
  * Atributos base de warframes e armas (como a DE publica) e textos do jogo.
  */
 import type { Item, Mod } from '../types'
+import { langTag, t, tr, type Text } from './i18n'
 
 export type StatFormat = 'int' | 'dec' | 'pct' | 'mult' | 'sec'
 
@@ -9,24 +10,26 @@ export type StatRow = { key: string; label: string; value: number; format: StatF
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 
-export const DAMAGE_LABELS: Record<string, string> = {
-  impact: 'Impacto',
-  puncture: 'Perfuração',
-  slash: 'Corte',
-  heat: 'Calor',
-  cold: 'Frio',
-  electricity: 'Eletricidade',
-  toxin: 'Toxina',
-  blast: 'Explosão',
-  corrosive: 'Corrosivo',
-  gas: 'Gás',
-  magnetic: 'Magnético',
-  radiation: 'Radiação',
-  viral: 'Viral',
-  void: 'Void',
-  tau: 'Tau',
-  true: 'Verdadeiro',
+const DAMAGE_LABELS: Record<string, Text> = {
+  impact: ['Impacto', 'Impact'],
+  puncture: ['Perfuração', 'Puncture'],
+  slash: ['Corte', 'Slash'],
+  heat: ['Calor', 'Heat'],
+  cold: ['Frio', 'Cold'],
+  electricity: ['Eletricidade', 'Electricity'],
+  toxin: ['Toxina', 'Toxin'],
+  blast: ['Explosão', 'Blast'],
+  corrosive: ['Corrosivo', 'Corrosive'],
+  gas: ['Gás', 'Gas'],
+  magnetic: ['Magnético', 'Magnetic'],
+  radiation: ['Radiação', 'Radiation'],
+  viral: ['Viral', 'Viral'],
+  void: ['Void', 'Void'],
+  tau: ['Tau', 'Tau'],
+  true: ['Verdadeiro', 'True'],
 }
+
+export const damageLabel = (type: string) => (DAMAGE_LABELS[type] ? tr(DAMAGE_LABELS[type]) : type)
 
 /** Dano base por tipo (só os tipos com valor). */
 export function damageBreakdown(item: Item): Record<string, number> {
@@ -36,7 +39,7 @@ export function damageBreakdown(item: Item): Record<string, number> {
 
 function warframeStats(item: Item): StatRow[] {
   const s = item.stats
-  const row = (key: string, label: string, format: StatFormat = 'int', group = 'Sobrevivência'): StatRow => ({
+  const row = (key: string, label: string, format: StatFormat = 'int', group = t('Sobrevivência', 'Survivability')): StatRow => ({
     key,
     label,
     value: num(s[key]),
@@ -44,11 +47,11 @@ function warframeStats(item: Item): StatRow[] {
     group,
   })
   return [
-    row('health', 'Saúde'),
-    row('shield_capacity', 'Escudo'),
-    row('armor', 'Armadura'),
-    row('energy_max', 'Energia'),
-    row('sprint_speed', 'Velocidade de corrida', 'dec', 'Mobilidade'),
+    row('health', t('Saúde', 'Health')),
+    row('shield_capacity', t('Escudo', 'Shield')),
+    row('armor', t('Armadura', 'Armor')),
+    row('energy_max', t('Energia', 'Energy')),
+    row('sprint_speed', t('Velocidade de corrida', 'Sprint speed'), 'dec', t('Mobilidade', 'Mobility')),
   ]
 }
 
@@ -63,18 +66,18 @@ function weaponStats(item: Item): StatRow[] {
     group,
   })
   const rows = [
-    row('total_damage', 'Dano total', 'dec', 'Dano'),
-    row('critical_chance', 'Chance crítica', 'pct', 'Dano'),
-    row('critical_multiplier', 'Multiplicador crítico', 'mult', 'Dano'),
-    row('status_chance', 'Chance de status', 'pct', 'Dano'),
-    row('fire_rate', melee ? 'Velocidade de ataque' : 'Cadência', 'dec', 'Uso'),
+    row('total_damage', t('Dano total', 'Total damage'), 'dec', t('Dano', 'Damage')),
+    row('critical_chance', t('Chance crítica', 'Critical chance'), 'pct', t('Dano', 'Damage')),
+    row('critical_multiplier', t('Multiplicador crítico', 'Critical multiplier'), 'mult', t('Dano', 'Damage')),
+    row('status_chance', t('Chance de status', 'Status chance'), 'pct', t('Dano', 'Damage')),
+    row('fire_rate', melee ? t('Velocidade de ataque', 'Attack speed') : t('Cadência', 'Fire rate'), 'dec', t('Uso', 'Handling')),
   ]
-  if (melee) rows.push(row('range', 'Alcance', 'dec', 'Uso'))
+  if (melee) rows.push(row('range', t('Alcance', 'Range'), 'dec', t('Uso', 'Handling')))
   else
     rows.push(
-      row('multishot', 'Multishot', 'dec', 'Uso'),
-      row('magazine_size', 'Pente', 'int', 'Uso'),
-      row('reload_time', 'Recarga', 'sec', 'Uso'),
+      row('multishot', 'Multishot', 'dec', t('Uso', 'Handling')),
+      row('magazine_size', t('Pente', 'Magazine'), 'int', t('Uso', 'Handling')),
+      row('reload_time', t('Recarga', 'Reload'), 'sec', t('Uso', 'Handling')),
     )
   return rows
 }
@@ -86,15 +89,15 @@ export function baseStats(item: Item): StatRow[] {
 export function formatStat(v: number, format: StatFormat): string {
   switch (format) {
     case 'int':
-      return Math.round(v).toLocaleString('pt-BR')
+      return Math.round(v).toLocaleString(langTag())
     case 'dec':
-      return v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
+      return v.toLocaleString(langTag(), { maximumFractionDigits: 2 })
     case 'pct':
-      return `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`
+      return `${(v * 100).toLocaleString(langTag(), { maximumFractionDigits: 1 })}%`
     case 'mult':
-      return `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}x`
+      return `${v.toLocaleString(langTag(), { maximumFractionDigits: 2 })}x`
     case 'sec':
-      return `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}s`
+      return `${v.toLocaleString(langTag(), { maximumFractionDigits: 2 })}s`
   }
 }
 

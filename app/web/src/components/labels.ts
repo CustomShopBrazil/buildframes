@@ -1,26 +1,31 @@
+import { tr, type Text } from '../lib/i18n'
 import type { Category } from '../types'
 
-export const CATEGORIES: { id: Category; label: string }[] = [
-  { id: 'warframe', label: 'Warframes' },
-  { id: 'primary', label: 'Primárias' },
-  { id: 'secondary', label: 'Secundárias' },
-  { id: 'melee', label: 'Corpo a corpo' },
+export const CATEGORIES: { id: Category; label: Text }[] = [
+  { id: 'warframe', label: ['Warframes', 'Warframes'] },
+  { id: 'primary', label: ['Primárias', 'Primary'] },
+  { id: 'secondary', label: ['Secundárias', 'Secondary'] },
+  { id: 'melee', label: ['Corpo a corpo', 'Melee'] },
 ]
 
-export const CATEGORY_LABEL: Record<Category, string> = {
-  warframe: 'Warframe',
-  primary: 'Primária',
-  secondary: 'Secundária',
-  melee: 'Corpo a corpo',
+const CATEGORY_LABEL: Record<Category, Text> = {
+  warframe: ['Warframe', 'Warframe'],
+  primary: ['Primária', 'Primary'],
+  secondary: ['Secundária', 'Secondary'],
+  melee: ['Corpo a corpo', 'Melee'],
 }
 
-export const CLASS_LABEL: Record<string, string> = {
-  rifle: 'Rifle',
-  shotgun: 'Escopeta',
-  bow: 'Arco',
-  sniper: 'Sniper',
-  pistol: 'Pistola',
-  melee: 'Corpo a corpo',
+const CLASS_LABEL: Record<string, Text> = {
+  rifle: ['Rifle', 'Rifle'],
+  shotgun: ['Escopeta', 'Shotgun'],
+  bow: ['Arco', 'Bow'],
+  sniper: ['Sniper', 'Sniper'],
+  pistol: ['Pistola', 'Pistol'],
+  melee: ['Corpo a corpo', 'Melee'],
 }
+
+export const categoryLabel = (c: Category) => tr(CATEGORY_LABEL[c])
+/** Classe da arma; sem tradução, mostra o valor da DE. */
+export const classLabel = (c: string) => (CLASS_LABEL[c] ? tr(CLASS_LABEL[c]) : c)
 
 export const itemLink = (uniqueName: string) => `/item?u=${encodeURIComponent(uniqueName)}`

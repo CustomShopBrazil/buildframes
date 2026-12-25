@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n'
 import type { Polarity } from '../types'
 
 /** Marca do Tennos Path: losango duplo com chanfro (desenho próprio). */
@@ -60,7 +61,7 @@ const GLYPHS: Record<Polarity, string> = {
 
 export function PolarityIcon({ polarity, size = 16 }: { polarity: Polarity | null; size?: number }) {
   if (!polarity) return null
-  const label = POLARITY_LABEL[polarity]
+  const label = polarity === 'any' ? t('Qualquer', 'Any') : POLARITY_LABEL[polarity]
   if (OFFICIAL_POLARITY_ICONS && OFFICIAL_FILES.has(polarity)) {
     const url = `/polarities/${polarity}.svg`
     return (

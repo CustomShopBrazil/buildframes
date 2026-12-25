@@ -6,6 +6,7 @@
  * até o MR 30; cada rank lendário depois soma 147.500.
  */
 import type { ArsenalItem } from '../types'
+import { t } from './i18n'
 
 export function itemXp(item: Pick<ArsenalItem, 'category' | 'max_rank'>): number {
   return (item.category === 'warframe' ? 200 : 100) * (item.max_rank ?? 30)
@@ -18,7 +19,7 @@ export function xpForRank(rank: number): number {
 }
 
 export function rankLabel(rank: number): string {
-  return rank > 30 ? `Lendário ${rank - 30}` : `MR ${rank}`
+  return rank > 30 ? `${t('Lendário', 'Legendary')} ${rank - 30}` : `MR ${rank}`
 }
 
 export type RankInfo = {

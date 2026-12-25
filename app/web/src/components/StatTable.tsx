@@ -1,4 +1,4 @@
-import { DAMAGE_LABELS, formatStat, type StatRow } from '../lib/stats'
+import { damageLabel, formatStat, type StatRow } from '../lib/stats'
 
 /** Atributos base agrupados (Sobrevivência, Dano, Uso...). */
 export function StatTable({ rows }: { rows: StatRow[] }) {
@@ -31,7 +31,7 @@ export function DamageBars({ damage }: { damage: Record<string, number> }) {
     <div className="damage-bars">
       {entries.map(([k, v]) => (
         <div className="damage-bar" key={k}>
-          <span>{DAMAGE_LABELS[k] ?? k}</span>
+          <span>{damageLabel(k)}</span>
           <span className="track">
             <span className="fill" style={{ display: 'block', width: `${(v / max) * 100}%` }} />
           </span>

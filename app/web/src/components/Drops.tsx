@@ -1,47 +1,51 @@
 import { useMemo, useState } from 'react'
 import { api } from '../api'
+import { t, tr, type Text } from '../lib/i18n'
 import { formatStat } from '../lib/stats'
 import type { Drop, WikiAcquisition } from '../types'
 import { AsyncView, useAsync } from './ui'
 import { WikiLink } from './WikiLink'
 
 /** Tipo de fonte, pela seção da tabela oficial. */
-export const SECTION_LABEL: Record<string, string> = {
-  missionRewards: 'Missão',
-  relicRewards: 'Relíquia',
-  keyRewards: 'Chave',
-  transientRewards: 'Recompensa dinâmica',
-  sortieRewards: 'Sortie',
-  cetusRewards: 'Bounty de Cetus',
-  solarisRewards: 'Bounty de Orb Vallis',
-  deimosRewards: 'Bounty do Cambion Drift',
-  zarimanRewards: 'Bounty do Zariman',
-  entratiLabRewards: 'Bounty dos Laboratórios',
-  hexRewards: 'Bounty do Hex',
-  tauRewards: 'Bounty de Tau Fornax',
-  modByAvatar: 'Inimigo',
-  blueprintByAvatar: 'Inimigo',
-  resourceByAvatar: 'Inimigo',
-  sigilByAvatar: 'Inimigo',
-  additionalItemByAvatar: 'Inimigo',
-  relicByAvatar: 'Inimigo',
+const SECTION_LABEL: Record<string, Text> = {
+  missionRewards: ['Missão', 'Mission'],
+  relicRewards: ['Relíquia', 'Relic'],
+  keyRewards: ['Chave', 'Key'],
+  transientRewards: ['Recompensa dinâmica', 'Dynamic reward'],
+  sortieRewards: ['Sortie', 'Sortie'],
+  cetusRewards: ['Bounty de Cetus', 'Cetus bounty'],
+  solarisRewards: ['Bounty de Orb Vallis', 'Orb Vallis bounty'],
+  deimosRewards: ['Bounty do Cambion Drift', 'Cambion Drift bounty'],
+  zarimanRewards: ['Bounty do Zariman', 'Zariman bounty'],
+  entratiLabRewards: ['Bounty dos Laboratórios', 'Entrati Labs bounty'],
+  hexRewards: ['Bounty do Hex', 'Hex bounty'],
+  tauRewards: ['Bounty de Tau Fornax', 'Tau Fornax bounty'],
+  modByAvatar: ['Inimigo', 'Enemy'],
+  blueprintByAvatar: ['Inimigo', 'Enemy'],
+  resourceByAvatar: ['Inimigo', 'Enemy'],
+  sigilByAvatar: ['Inimigo', 'Enemy'],
+  additionalItemByAvatar: ['Inimigo', 'Enemy'],
+  relicByAvatar: ['Inimigo', 'Enemy'],
 }
 
-const REFINEMENT: Record<string, string> = {
-  Intact: 'Intacta',
-  Exceptional: 'Excepcional',
-  Flawless: 'Impecável',
-  Radiant: 'Radiante',
+const REFINEMENT: Record<string, Text> = {
+  Intact: ['Intacta', 'Intact'],
+  Exceptional: ['Excepcional', 'Exceptional'],
+  Flawless: ['Impecável', 'Flawless'],
+  Radiant: ['Radiante', 'Radiant'],
 }
+
+const sectionLabel = (s: string) => (SECTION_LABEL[s] ? tr(SECTION_LABEL[s]) : s)
+const refinementLabel = (r: string) => (REFINEMENT[r] ? tr(REFINEMENT[r]) : r)
 
 /** Chance final: a do item × a de a fonte dar drop (inimigos). */
 export const effectiveChance = (d: Drop) => (d.chance * (d.source_chance ?? 100)) / 100
 
 const pct = (n: number) => `${formatStat(n, 'dec')}%`
 
-/** `Volt Prime Neuroptics Blueprint` → `Neuroptics Blueprint`. */
+/** `Volt Prime Neuroptics Blueprint` → `Neuroptics Blueprint`. `null` = o item inteiro. */
 function partLabel(item: string, base: string) {
-  if (item.toLowerCase() === base.toLowerCase()) return 'Item inteiro'
+  if (item.toLowerCase() === base.toLowerCase()) return null
   const rest = item.slice(base.length).trim()
   return rest || item
 }
@@ -92,7 +96,7 @@ const SHOWN = 8
 export function DropsPanel({ uniqueName, kind }: { uniqueName: string; kind: 'item' | 'mod' }) {
   const state = useAsync(() => api.drops(uniqueName), [uniqueName])
   return (
-    <section className="drops" aria-label="Onde conseguir">
+    <section className="drops" aria-label={t('Onde conseguir', 'Where to get it')}>
       <AsyncView state={state}>
         {(res) =>
           res.items.length === 0 && res.wiki ? (
@@ -100,8 +104,8 @@ export function DropsPanel({ uniqueName, kind }: { uniqueName: string; kind: 'it
           ) : res.items.length === 0 ? (
             <p className="muted">
               {kind === 'mod'
-                ? 'Este mod não aparece na tabela de drops da DE. Normalmente vem de sindicatos, Nightwave, eventos, Baro Ki’Teer ou missões de história.'
-                : 'Não aparece na tabela de drops da DE. Normalmente vem do Mercado, da pesquisa do Dojo, de vendedores (sindicatos, Simaris, Baro Ki’Teer), de missões de história ou de Liches/Irmãs.'}
+                ? t('Este mod não aparece na tabela de drops da DE. Normalmente vem de sindicatos, Nightwave, eventos, Baro Ki’Teer ou missões de história.', 'This mod is not in DE’s drop table. It usually comes from syndicates, Nightwave, events, Baro Ki’Teer or story quests.')
+                : t('Não aparece na tabela de drops da DE. Normalmente vem do Mercado, da pesquisa do Dojo, de vendedores (sindicatos, Simaris, Baro Ki’Teer), de missões de história ou de Liches/Irmãs.', 'Not in DE’s drop table. It usually comes from the Market, Dojo research, vendors (syndicates, Simaris, Baro Ki’Teer), story quests or Liches/Sisters.')}
             </p>
           ) : (
             groupDrops(res.items).map((p) => <PartDrops key={p.item} part={p} base={res.name} />)
@@ -116,18 +120,18 @@ export function DropsPanel({ uniqueName, kind }: { uniqueName: string; kind: 'it
 function WikiAcquisitionView({ wiki }: { wiki: WikiAcquisition }) {
   return (
     <div className="wiki-acquisition">
-      <p className="muted">Não aparece na tabela de drops da DE. Segundo a wiki oficial (em inglês):</p>
+      <p className="muted">{t('Não aparece na tabela de drops da DE. Segundo a wiki oficial (em inglês):', 'Not in DE’s drop table. According to the official wiki:')}</p>
       <blockquote lang="en" cite={wiki.url}>
         {wiki.paragraphs.map((p, i) => (
           <p key={i}>{p}</p>
         ))}
       </blockquote>
       <p className="credit">
-        Fonte:{' '}
+        {t('Fonte:', 'Source:')}{' '}
         <a href={wiki.url} target="_blank" rel="noopener noreferrer">
           {wiki.source}, “{wiki.title}”
         </a>{' '}
-        · licença{' '}
+        · {t('licença', 'license')}{' '}
         <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener noreferrer license">
           {wiki.license}
         </a>
@@ -142,7 +146,7 @@ function PartDrops({ part, base }: { part: Part; base: string }) {
   const label = partLabel(part.item, base)
   return (
     <div className="drop-part">
-      {label !== 'Item inteiro' && <h4>{label}</h4>}
+      {label && <h4>{label}</h4>}
       {part.relics.length > 0 && (
         <ul className="drop-list">
           {part.relics.map((r) => (
@@ -154,12 +158,12 @@ function PartDrops({ part, base }: { part: Part; base: string }) {
         <ul className="drop-list">
           {(all ? others : others.slice(0, SHOWN)).map((d, i) => (
             <li key={i}>
-              <span className="tag">{SECTION_LABEL[d.section] ?? d.section}</span>
+              <span className="tag">{sectionLabel(d.section)}</span>
               <span className="where">
                 {d.source}
                 {d.detail && <small> · {d.detail}</small>}
               </span>
-              <span className="chance" title={d.source_chance != null ? `${pct(d.source_chance)} de drop × ${pct(d.chance)}` : d.rarity ?? ''}>
+              <span className="chance" title={d.source_chance != null ? `${pct(d.source_chance)} ${t('de drop', 'drop chance')} × ${pct(d.chance)}` : d.rarity ?? ''}>
                 {pct(effectiveChance(d))}
               </span>
             </li>
@@ -168,7 +172,7 @@ function PartDrops({ part, base }: { part: Part; base: string }) {
       )}
       {others.length > SHOWN && (
         <button className="link" onClick={() => setAll(!all)}>
-          {all ? 'Mostrar menos' : `Ver todas as ${others.length} fontes`}
+          {all ? t('Mostrar menos', 'Show less') : t(`Ver todas as ${others.length} fontes`, `Show all ${others.length} sources`)}
         </button>
       )}
     </div>
@@ -179,14 +183,14 @@ function RelicRow({ relic }: { relic: Relic }) {
   const [open, setOpen] = useState(false)
   return (
     <li className={`relic${relic.available === false ? ' vaulted' : ''}`}>
-      <span className="tag">{relic.available === false ? 'Fora de circulação' : 'Relíquia'}</span>
+      <span className="tag">{relic.available === false ? t('Fora de circulação', 'Vaulted') : t('Relíquia', 'Relic')}</span>
       <span className="where">
         <button className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
           {relic.name}
         </button>
         <small>
           {' '}
-          · {relic.chances.map((c) => `${REFINEMENT[c.refinement] ?? c.refinement} ${pct(c.chance)}`).join(' · ')}
+          · {relic.chances.map((c) => `${refinementLabel(c.refinement)} ${pct(c.chance)}`).join(' · ')}
         </small>
       </span>
       <WikiLink name={relic.name} />
@@ -204,8 +208,10 @@ function RelicSources({ name }: { name: string }) {
         {(res) =>
           res.items.length === 0 ? (
             <p className="muted">
-              Relíquia fora de circulação (vaulted): não cai em nenhuma missão hoje. Dá para conseguir por troca com
-              outros jogadores ou quando a DE trouxer de volta.
+              {t(
+                'Relíquia fora de circulação (vaulted): não cai em nenhuma missão hoje. Dá para conseguir por troca com outros jogadores ou quando a DE trouxer de volta.',
+                'Vaulted relic: it does not drop in any mission today. You can trade for it with other players or wait for DE to bring it back.',
+              )}
             </p>
           ) : (
             <ul className="drop-list">
@@ -214,7 +220,7 @@ function RelicSources({ name }: { name: string }) {
                 .slice(0, 6)
                 .map((d, i) => (
                   <li key={i}>
-                    <span className="tag">{SECTION_LABEL[d.section] ?? d.section}</span>
+                    <span className="tag">{sectionLabel(d.section)}</span>
                     <span className="where">
                       {d.source}
                       {d.detail && <small> · {d.detail}</small>}

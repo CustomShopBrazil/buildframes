@@ -1,18 +1,28 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { ApiError } from '../api'
+import { t } from '../lib/i18n'
 
 export function Loading() {
   return (
-    <div className="loading" role="status" aria-label="Carregando">
+    <div className="loading" role="status" aria-label={t('Carregando', 'Loading')}>
       <span />
     </div>
   )
 }
 
-export function ErrorBox({ error }: { error: unknown }) {
+/** As mensagens do back são em português: em inglês, usa uma pelo status. */
+function errorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error)
+  if (!(error instanceof ApiError)) return message
+  if (error.status === 404) return t(message, 'not found')
+  if (error.status === 502) return t(message, 'game data is unavailable right now')
+  return t(message, `error ${error.status}`)
+}
+
+export function ErrorBox({ error }: { error: unknown }) {
   return (
     <div className="panel error" role="alert">
-      Não foi possível carregar: {message}
+      {t('Não foi possível carregar:', 'Could not load:')} {errorMessage(error)}
     </div>
   )
 }

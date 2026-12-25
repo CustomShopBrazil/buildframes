@@ -1,19 +1,21 @@
 import type { ReactNode } from 'react'
+import { t, tr, type Text } from '../lib/i18n'
+import { displayName } from '../lib/names'
 import { modDrain, modText } from '../lib/stats'
 import type { Mod } from '../types'
 import { PolarityIcon } from './Icons'
 
-const TYPE_LABEL: Record<string, string> = {
-  WARFRAME: 'Warframe',
-  AURA: 'Aura',
-  PRIMARY: 'Primária',
-  SECONDARY: 'Secundária',
-  MELEE: 'Corpo a corpo',
+const TYPE_LABEL: Record<string, Text> = {
+  WARFRAME: ['Warframe', 'Warframe'],
+  AURA: ['Aura', 'Aura'],
+  PRIMARY: ['Primária', 'Primary'],
+  SECONDARY: ['Secundária', 'Secondary'],
+  MELEE: ['Corpo a corpo', 'Melee'],
 }
 
 export function Pips({ rank, max }: { rank: number; max: number }) {
   return (
-    <span className="pips" aria-label={`Rank ${rank} de ${max}`}>
+    <span className="pips" aria-label={`Rank ${rank} ${t('de', 'of')} ${max}`}>
       {Array.from({ length: max }, (_, i) => (
         <i key={i} className={i < rank ? 'on' : ''} />
       ))}
@@ -55,7 +57,7 @@ export function ModCard({ mod, rank, drain, drainState = '', compact, used, onPi
         <PolarityIcon polarity={mod.polarity} size={compact ? 12 : 14} />
       </span>
       <span className="body">
-        <span className="name">{mod.name}</span>
+        <span className="name">{displayName(mod)}</span>
         <span className="lines">
           {modText(mod, r).map((l, i) => (
             <span key={i}>{l}</span>
@@ -67,7 +69,7 @@ export function ModCard({ mod, rank, drain, drainState = '', compact, used, onPi
         <span className="type">
           {mod.is_exilus ? 'Exilus · ' : ''}
           {mod.is_augment ? 'Augment · ' : ''}
-          {TYPE_LABEL[mod.type ?? ''] ?? mod.type}
+          {TYPE_LABEL[mod.type ?? ''] ? tr(TYPE_LABEL[mod.type ?? '']) : mod.type}
         </span>
       </span>
     </>
@@ -83,7 +85,7 @@ export function ModCard({ mod, rank, drain, drainState = '', compact, used, onPi
         e.dataTransfer.setData('text/mod', mod.unique_name)
         e.dataTransfer.effectAllowed = 'copy'
       }}
-      title={used ? 'Já equipado' : 'Clique ou arraste para um slot'}
+      title={used ? t('Já equipado', 'Already equipped') : t('Clique ou arraste para um slot', 'Click or drag to a slot')}
     >
       {content}
     </button>

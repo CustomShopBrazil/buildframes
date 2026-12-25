@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n'
 import { wikiUrl } from '../lib/wiki'
 
 /** Link para a página na wiki oficial, numa aba nova. */
@@ -8,7 +9,7 @@ export function WikiLink({ name, label = 'Wiki', className = 'wiki-link' }: { na
       href={wikiUrl(name)}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`${name} na wiki oficial`}
+      aria-label={`${name} ${t('na wiki oficial', 'on the official wiki')}`}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
     >
