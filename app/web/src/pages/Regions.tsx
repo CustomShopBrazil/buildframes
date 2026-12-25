@@ -219,8 +219,8 @@ function RegionBoard({ catalog: { items, updates } }: { catalog: MasteryCatalog 
           </a>
           )
           {t(
-            ', de onde também vem o update de cada item. O Plexus, o Star Chart e os intrínsecos não entram na lista.',
-            ', which also provides each item’s update. The Plexus, Star Chart and intrinsics are not listed.',
+            ', de onde também vem o update de cada item. As missões do mapa e os Intrínsecos ficam na aba Planetas.',
+            ', which also provides each item’s update. Star chart missions and intrinsics are in the Planets tab.',
           )}
         </p>
       </div>

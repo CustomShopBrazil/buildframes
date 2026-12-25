@@ -1,16 +1,18 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router'
 import { api } from '../api'
 import { Backup } from '../components/Backup'
-import { CATEGORIES } from '../components/labels'
+import { MASTERY_CATEGORIES } from '../components/labels'
 import { ItemDrawer, MasteryCard } from '../components/MasteryCard'
 import { AsyncView, useAsync } from '../components/ui'
 import { t, tr, useLang } from '../lib/i18n'
 import { byName, matchesName } from '../lib/names'
 import { formatStat } from '../lib/stats'
-import { itemXp, rankFromXp } from '../lib/mastery'
+import { rankFromXp } from '../lib/mastery'
 import { progress, useProgress } from '../lib/progress'
+import { tallyIntrinsics, tallyNodes } from '../lib/starChart'
 import { STATUS_FILTERS, matchesStatus, type StatusFilter } from '../lib/statusFilter'
-import type { ArsenalItem, Category } from '../types'
+import type { MasteryCatalog, MasteryItem } from '../types'
 
 type Sort = 'name' | 'mr' | 'xp'
 
@@ -18,7 +20,7 @@ const PAGE = 120
 const int = (n: number) => formatStat(n, 'int')
 
 export default function Mastery() {
-  const all = useAsync(() => api.arsenal(), [])
+  const all = useAsync(() => api.mastery(), [])
   return (
     <>
       <div className="page-head">
@@ -33,23 +35,23 @@ export default function Mastery() {
           </p>
         </div>
       </div>
-      <AsyncView state={all}>{(items) => <MasteryBoard items={items} />}</AsyncView>
+      <AsyncView state={all}>{(catalog) => <MasteryBoard catalog={catalog} />}</AsyncView>
     </>
   )
 }
 
-function MasteryBoard({ items }: { items: ArsenalItem[] }) {
+function MasteryBoard({ catalog: { items, nodes } }: { catalog: MasteryCatalog }) {
   const p = useProgress()
   const lang = useLang()
-  const [category, setCategory] = useState<Category | 'all'>('all')
+  const [category, setCategory] = useState('all')
   const [filter, setFilter] = useState<StatusFilter>('todo')
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<Sort>('name')
   const [limit, setLimit] = useState(PAGE)
-  const [open, setOpen] = useState<ArsenalItem | null>(null)
+  const [open, setOpen] = useState<MasteryItem | null>(null)
 
   const totals = useMemo(() => {
-    const byCat = new Map<Category, { total: number; owned: number; mastered: number }>()
+    const byCat = new Map<string, { total: number; owned: number; mastered: number }>()
     let xp = 0
     let left = 0
     for (const i of items) {
@@ -59,9 +61,9 @@ function MasteryBoard({ items }: { items: ArsenalItem[] }) {
       if (st) c.owned++
       if (st === 'mastered') {
         c.mastered++
-        xp += itemXp(i)
+        xp += i.mastery_xp
       } else {
-        left += itemXp(i)
+        left += i.mastery_xp
       }
       byCat.set(i.category, c)
     }
@@ -82,13 +84,22 @@ function MasteryBoard({ items }: { items: ArsenalItem[] }) {
           sort === 'mr'
             ? a.mastery_req - b.mastery_req || byName(a, b)
             : sort === 'xp'
-              ? itemXp(b) - itemXp(a) || byName(a, b)
+              ? b.mastery_xp - a.mastery_xp || byName(a, b)
               : byName(a, b),
         ),
     [items, category, filter, q, sort, p.items, lang],
   )
-  const rank = rankFromXp(totals.xp)
+  // o resto da maestria: mapa, Steel Path e Intrínsecos
+  const others = [
+    { to: '/planets', label: t('Mapa normal', 'Normal star chart'), n: tallyNodes(nodes, p.nodes) },
+    { to: '/planets?v=steel', label: 'Steel Path', n: tallyNodes(nodes, p.steel) },
+    { to: '/planets?v=intrinsics', label: t('Intrínsecos', 'Intrinsics'), n: tallyIntrinsics(p.intrinsics) },
+  ]
+  const xp = others.reduce((sum, o) => sum + o.n.xp, totals.xp)
+  const left = others.reduce((sum, o) => sum + o.n.totalXp - o.n.xp, totals.left)
+  const rank = rankFromXp(xp)
   const mastered = [...totals.byCat.values()].reduce((n, c) => n + c.mastered, 0)
+  const owned = [...totals.byCat.values()].reduce((n, c) => n + c.owned, 0)
 
   return (
     <div className="mastery">
@@ -101,13 +112,13 @@ function MasteryBoard({ items }: { items: ArsenalItem[] }) {
           </div>
           <div className="xp">
             <span>
-              <b>{int(totals.xp)}</b> {t('XP de maestria', 'mastery XP')}
+              <b>{int(xp)}</b> {t('XP de maestria', 'mastery XP')}
             </span>
             <span className="muted">
               ≈ {rank.label}{' '}
               {t(
-                `só com itens · faltam ${int(rank.missing)} para o próximo`,
-                `from items alone · ${int(rank.missing)} to the next`,
+                `· faltam ${int(rank.missing)} para o próximo`,
+                `· ${int(rank.missing)} to the next`,
               )}
             </span>
           </div>
@@ -115,29 +126,9 @@ function MasteryBoard({ items }: { items: ArsenalItem[] }) {
             <i style={{ width: `${rank.progress * 100}%` }} />
           </span>
           <p className="muted">
-            {t('Ainda há', 'There is still')} <b>{int(totals.left)}</b>{' '}
-            {t(
-              'XP nos itens que faltam. Star Chart, intrínsecos e outros equipamentos (companheiros, Archwing, Necramech) também dão XP no jogo.',
-              'XP in the remaining items. The Star Chart, intrinsics and other gear (companions, Archwing, Necramech) also give XP in game.',
-            )}
+            {t('Ainda há', 'There is still')} <b>{int(left)}</b>{' '}
+            {t('XP em tudo que falta: itens, mapa, Steel Path e Intrínsecos.', 'XP in everything left: items, star chart, Steel Path and intrinsics.')}
           </p>
-          <ul className="cat-progress">
-            {CATEGORIES.map((c) => {
-              const n = totals.byCat.get(c.id) ?? { total: 0, owned: 0, mastered: 0 }
-              return (
-                <li key={c.id}>
-                  <span>{tr(c.label)}</span>
-                  <span className="num">
-                    {n.mastered}/{n.total}
-                  </span>
-                  <span className="bar" aria-hidden="true">
-                    <i style={{ width: `${n.total ? (n.mastered / n.total) * 100 : 0}%` }} />
-                    <i className="owned" style={{ width: `${n.total ? ((n.owned - n.mastered) / n.total) * 100 : 0}%` }} />
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
           <label className="mr-input">
             <span>{t('Meu MR no jogo', 'My in-game MR')}</span>
             <input
@@ -155,6 +146,52 @@ function MasteryBoard({ items }: { items: ArsenalItem[] }) {
           </label>
           <p className="note">{t('Com o MR preenchido, os itens que exigem MR maior ficam marcados.', 'With your MR filled in, items that need a higher MR are flagged.')}</p>
         </section>
+        <nav className="panel groups" aria-label={t('Categorias', 'Categories')}>
+          <h3>{t('Itens', 'Items')}</h3>
+          <ul>
+            {[{ id: 'all', label: ['Todos', 'All'] as const }, ...MASTERY_CATEGORIES].map((c) => {
+              const n = c.id === 'all' ? { total: items.length, owned, mastered } : totals.byCat.get(c.id)
+              if (!n?.total) return null
+              return (
+                <li key={c.id}>
+                  <button
+                    className="group"
+                    aria-pressed={c.id === category}
+                    onClick={() => {
+                      setCategory(c.id)
+                      setLimit(PAGE)
+                    }}
+                  >
+                    <span>{tr(c.label)}</span>
+                    <span className="num">
+                      {n.mastered}/{n.total}
+                    </span>
+                    <span className="bar" aria-hidden="true">
+                      <i style={{ width: `${(n.mastered / n.total) * 100}%` }} />
+                      <i className="owned" style={{ width: `${((n.owned - n.mastered) / n.total) * 100}%` }} />
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          <h3>{t('Mapa e Intrínsecos', 'Star chart and intrinsics')}</h3>
+          <ul>
+            {others.map((o) => (
+              <li key={o.to}>
+                <Link className="group" to={o.to}>
+                  <span>{o.label} ›</span>
+                  <span className="num">
+                    {o.n.done}/{o.n.total}
+                  </span>
+                  <span className="bar" aria-hidden="true">
+                    <i style={{ width: `${o.n.total ? (o.n.done / o.n.total) * 100 : 0}%` }} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
         <section className="panel">
           <h3>Backup</h3>
           <Backup />
@@ -163,22 +200,6 @@ function MasteryBoard({ items }: { items: ArsenalItem[] }) {
 
       <div className="workbench">
         <div className="toolbar">
-          <div className="tabs" role="tablist" aria-label={t('Categoria', 'Category')}>
-            {[{ id: 'all' as const, label: ['Todos', 'All'] as const }, ...CATEGORIES].map((c) => (
-              <button
-                key={c.id}
-                role="tab"
-                className="tab"
-                aria-selected={c.id === category}
-                onClick={() => {
-                  setCategory(c.id)
-                  setLimit(PAGE)
-                }}
-              >
-                {tr(c.label)}
-              </button>
-            ))}
-          </div>
           <input
             className="input"
             type="search"
@@ -226,7 +247,7 @@ function MasteryBoard({ items }: { items: ArsenalItem[] }) {
               <MasteryCard
                 key={i.unique_name}
                 item={i}
-                xp={itemXp(i)}
+                xp={i.mastery_xp}
                 status={p.items[i.unique_name]}
                 mr={p.mr}
                 onOpen={() => setOpen(i)}
@@ -241,7 +262,7 @@ function MasteryBoard({ items }: { items: ArsenalItem[] }) {
         )}
       </div>
 
-      {open && <ItemDrawer item={open} xp={itemXp(open)} status={p.items[open.unique_name]} mr={p.mr} onClose={() => setOpen(null)} />}
+      {open && <ItemDrawer item={open} stats={open.buildable} xp={open.mastery_xp} status={p.items[open.unique_name]} mr={p.mr} onClose={() => setOpen(null)} />}
     </div>
   )
 }

@@ -5,15 +5,18 @@ import { STORAGE_KEY, progress } from '../lib/progress'
 import { mockFetch } from '../test/fetch'
 import { renderAt } from '../test/render'
 import { mod } from '../test/data'
-import type { ArsenalItem, Drop } from '../types'
+import type { Drop, MasteryCatalog, MasteryItem } from '../types'
 
 const VOLT_PRIME = '/Lotus/Powersuits/Volt/VoltPrime'
-const arsenal: ArsenalItem[] = [
-  { unique_name: '/Lotus/Powersuits/Volt/Volt', name: 'Volt', name_en: 'Volt', category: 'warframe', image: null, mastery_req: 0, weapon_class: null, max_rank: 30 },
-  { unique_name: VOLT_PRIME, name: 'Volt Prime', name_en: 'Volt Prime', category: 'warframe', image: null, mastery_req: 0, weapon_class: null, max_rank: 30 },
-  { unique_name: '/Lotus/Weapons/Tenno/Rifle/Rifle', name: 'Braton', name_en: 'Braton', category: 'primary', image: null, mastery_req: 0, weapon_class: 'rifle', max_rank: 30 },
-  { unique_name: '/Lotus/Weapons/Grineer/KuvaLich/Kuva', name: 'Kuva Bramma', name_en: 'Kuva Bramma', category: 'primary', image: null, mastery_req: 13, weapon_class: 'bow', max_rank: 40 },
+const extra = { buildable: true, update: null, regions: [] }
+const items: MasteryItem[] = [
+  { unique_name: '/Lotus/Powersuits/Volt/Volt', name: 'Volt', name_en: 'Volt', category: 'warframe', image: null, mastery_req: 0, weapon_class: null, max_rank: 30, mastery_xp: 6000, ...extra },
+  { unique_name: VOLT_PRIME, name: 'Volt Prime', name_en: 'Volt Prime', category: 'warframe', image: null, mastery_req: 0, weapon_class: null, max_rank: 30, mastery_xp: 6000, ...extra },
+  { unique_name: '/Lotus/Weapons/Tenno/Rifle/Rifle', name: 'Braton', name_en: 'Braton', category: 'primary', image: null, mastery_req: 0, weapon_class: 'rifle', max_rank: 30, mastery_xp: 3000, ...extra },
+  { unique_name: '/Lotus/Weapons/Grineer/KuvaLich/Kuva', name: 'Kuva Bramma', name_en: 'Kuva Bramma', category: 'primary', image: null, mastery_req: 13, weapon_class: 'bow', max_rank: 40, mastery_xp: 4000, ...extra },
 ]
+const node = (id: string, planet: string, mastery_xp: number) => ({ id, name: id, planet, mission_type: 'Capture', mastery_xp, min_level: 1, max_level: 3 })
+const catalog: MasteryCatalog = { updates: [], items, nodes: [node('Mantle', 'Earth', 24), node('Olivine', 'Perita', 150)] }
 const d = (over: Partial<Drop>): Drop => ({
   section: 'missionRewards', source: 'X', detail: null, item: 'Volt Prime Blueprint', rarity: 'Rare', chance: 10, source_chance: null, ...over,
 })
@@ -36,7 +39,7 @@ beforeEach(() => {
 
 describe('Maestria', () => {
   it('marca tenho/mestrado, soma o XP e salva no navegador', async () => {
-    mockFetch({ '/api/arsenal': arsenal })
+    mockFetch({ '/api/mastery': catalog })
     renderAt('/')
     const summary = await screen.findByRole('region', { name: 'Resumo' })
     expect(within(summary).getByText('/4')).toBeInTheDocument()
@@ -59,11 +62,29 @@ describe('Maestria', () => {
     expect(progress.get().items['/Lotus/Powersuits/Volt/Volt']).toBe('owned')
   })
 
+  it('soma itens, mapa, Steel Path e Intrínsecos no XP total', async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 1, mr: null, items: { [VOLT_PRIME]: 'mastered' }, mods: {},
+        nodes: { Mantle: true }, steel: { Mantle: true, Olivine: true }, intrinsics: { tactical: 2 },
+      }),
+    )
+    progress.reload()
+    mockFetch({ '/api/mastery': catalog })
+    renderAt('/')
+    const summary = await screen.findByRole('region', { name: 'Resumo' })
+    expect(within(summary).getByText('9.198')).toBeInTheDocument() // 6000 + 24 + 174 + 3000
+    expect(screen.getByRole('link', { name: /^Mapa normal/ })).toHaveTextContent('1/2')
+    expect(screen.getByRole('link', { name: /^Steel Path/ })).toHaveTextContent('2/2')
+    expect(screen.getByRole('link', { name: /^Intrínsecos/ })).toHaveTextContent('2/90')
+  })
+
   it('filtra por categoria, busca, ordena e marca itens acima do MR', async () => {
-    mockFetch({ '/api/arsenal': arsenal })
+    mockFetch({ '/api/mastery': catalog })
     renderAt('/')
     await screen.findByRole('region', { name: 'Resumo' })
-    fireEvent.click(screen.getByRole('tab', { name: 'Primárias' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Primárias/ }))
     expect(screen.queryByRole('button', { name: 'Detalhes de Volt' })).not.toBeInTheDocument()
     expect(within(card('Kuva Bramma')).getByText('Primária · 4.000 XP')).toBeInTheDocument()
 
@@ -81,7 +102,7 @@ describe('Maestria', () => {
 
   it('mostra onde cada parte cai e se a relíquia está fora de circulação', async () => {
     mockFetch({
-      '/api/arsenal': arsenal,
+      '/api/mastery': catalog,
       [`/api/drops?for=${enc(VOLT_PRIME)}`]: voltPrimeDrops,
       [`/api/drops?name=${enc('Axi V1 Relic')}`]: { name: 'Axi V1 Relic', items: [] },
       [`/api/drops?name=${enc('Meso V2 Relic')}`]: {
@@ -117,7 +138,7 @@ describe('Maestria', () => {
 
   it('item sem drop explica de onde costuma vir', async () => {
     mockFetch({
-      '/api/arsenal': arsenal,
+      '/api/mastery': catalog,
       [`/api/drops?for=${enc('/Lotus/Weapons/Tenno/Rifle/Rifle')}`]: { name: 'Braton', items: [] },
     })
     renderAt('/')
@@ -127,7 +148,7 @@ describe('Maestria', () => {
 
   it('arma sem drop mostra o que a wiki oficial diz, com o crédito', async () => {
     mockFetch({
-      '/api/arsenal': arsenal,
+      '/api/mastery': catalog,
       [`/api/drops?for=${enc('/Lotus/Weapons/Tenno/Rifle/Rifle')}`]: {
         name: 'Braton',
         items: [],
@@ -153,7 +174,7 @@ describe('Maestria', () => {
   })
 
   it('exporta, importa e apaga o progresso', async () => {
-    mockFetch({ '/api/arsenal': arsenal })
+    mockFetch({ '/api/mastery': catalog })
     const created = vi.fn(() => 'blob:x')
     URL.createObjectURL = created
     URL.revokeObjectURL = vi.fn()
@@ -172,8 +193,10 @@ describe('Maestria', () => {
     fireEvent.change(screen.getByLabelText('Arquivo de progresso'), { target: { files: [new File(['oi'], 'x.json')] } })
     expect(await screen.findByText(/Arquivo inválido/)).toBeInTheDocument()
 
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     fireEvent.click(screen.getByRole('button', { name: 'Apagar' }))
+    expect(progress.get().items).not.toEqual({})
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Apagar tudo' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(progress.get().items).toEqual({})
     click.mockRestore()
   })

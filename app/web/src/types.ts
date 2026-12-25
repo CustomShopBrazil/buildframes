@@ -41,7 +41,18 @@ export type MasteryItem = Omit<ArsenalItem, 'category'> & {
 
 export type GameUpdate = { id: string; name: string; number: string; released: string }
 
-export type MasteryCatalog = { updates: GameUpdate[]; items: MasteryItem[] }
+/** Missão ou Junção do mapa que dá XP de maestria. */
+export type StarNode = {
+  id: string
+  name: string
+  planet: string
+  mission_type: string
+  mastery_xp: number
+  min_level: number
+  max_level: number
+}
+
+export type MasteryCatalog = { updates: GameUpdate[]; items: MasteryItem[]; nodes: StarNode[] }
 
 export type Ability = { unique_name: string; name: string; description: string }
 
