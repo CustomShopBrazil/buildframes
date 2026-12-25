@@ -96,7 +96,7 @@ executed. They are only downloaded when one of them has a new revision.
   into "Warframe: 1999", and 31.7 into "Angels of the Zariman". With no name of its own, it
   becomes "Update 33".
 - **Star chart:** missions and Junctions with mastery XP go to `star_chart_nodes`. The
-  Steel Path gives the same XP again. Missions without XP (Dark Sectors, Lua, Void...) are
+  Steel Path gives the same XP again. Missions without XP (Dark Sectors, Deimos, Lua, Void...) are
   left out.
 - **Failures:** they go to `summary.wiki_data_error` and keep the previous data.
 

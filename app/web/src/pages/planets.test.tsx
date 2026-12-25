@@ -78,6 +78,16 @@ describe('Planetas', () => {
     expect(screen.getByRole('region', { name: 'Mercúrio' })).toBeInTheDocument()
   })
 
+  it('avisa em cada planeta quais missões não dão XP', async () => {
+    const nodes = [...catalog.nodes, node('SolNode183', 'Vodyanoi', 'Sedna'), node('CeresToJupiterJunction', 'Jupiter Junction', 'Deimos'), node('TauNode200', 'Perita', 'Perita')]
+    mockFetch({ '/api/mastery': { ...catalog, nodes } })
+    renderAt('/planets')
+    expect(await screen.findByRole('region', { name: 'Sedna' })).toHaveTextContent('Sem XP de maestria: Amarna, Sangeru (Dark Sectors).')
+    expect(screen.getByRole('region', { name: 'Deimos' })).toHaveTextContent('Só a Junção conta.')
+    // sem missões assim, sem aviso
+    expect(screen.getByRole('region', { name: 'Perita (Tau)' })).not.toHaveTextContent('Sem XP')
+  })
+
   it('soma os Intrínsecos por rank', async () => {
     mockFetch({ '/api/mastery': catalog })
     renderAt('/planets?v=intrinsics')

@@ -131,6 +131,9 @@ Each project takes care of its own artifacts. A new service in `api/` must bring
     the refinements of each relic. It also warns when a relic is vaulted and shows where
     it drops. For items that are not in the table, it shows the acquisition text from the
     official wiki, with credit and the CC BY-NC-SA 3.0 license.
+- **Missions without XP:** each planet panel has a short notice naming the missions that
+  give no mastery XP, from `NO_XP` in `src/lib/starChart.ts`. It is kept by hand, because
+  the service only stores the missions that give XP.
 - **Regions and updates:** `src/lib/regions.ts` has the names and order of the regions;
   the ids come from `api/data_warframe/src/regions.rs`. A region that is new in the
   service shows up by its id until it gets a name here.
