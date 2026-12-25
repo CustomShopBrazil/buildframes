@@ -21,11 +21,16 @@ fn s<'a>(v: &'a Value, k: &str) -> &'a str {
     v[k].as_str().unwrap_or_default()
 }
 
+/// Nome em inglês, que identifica o mod: traduções de mods diferentes podem coincidir.
+fn name_en(m: &Value) -> &str {
+    m["name_en"].as_str().unwrap_or_else(|| s(m, "name"))
+}
+
 /// Todos os mods que um jogador pode colecionar, um por nome, em ordem de nome.
 pub fn mods(all: &[Value]) -> Vec<&Value> {
     let mut by_name: HashMap<&str, &Value> = HashMap::new();
     for m in all.iter().filter(|m| collectible(m)) {
-        let name = s(m, "name");
+        let name = name_en(m);
         if by_name.get(name).is_none_or(|cur| rank(m) < rank(cur)) {
             by_name.insert(name, m);
         }
@@ -132,6 +137,17 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    #[test]
+    fn traducao_igual_nao_junta_mods_diferentes() {
+        let mut a = m("Mesmo nome", "/Lotus/Upgrades/Mods/A", "WARFRAME", 3);
+        a["name_en"] = json!("Zeta");
+        let mut b = m("Mesmo nome", "/Lotus/Upgrades/Mods/B", "WARFRAME", 3);
+        b["name_en"] = json!("Afterburner");
+        let all = [a, b];
+        let list: Vec<&str> = mods(&all).into_iter().map(name_en).collect();
+        assert_eq!(list, ["Zeta", "Afterburner"]);
     }
 
     #[test]
