@@ -1,11 +1,11 @@
 import { setLang, t, useLang, type Lang } from '../lib/i18n'
 
 const LANGS: { id: Lang; label: string; name: string }[] = [
-  { id: 'pt', label: 'PT', name: 'Português' },
   { id: 'en', label: 'EN', name: 'English' },
+  { id: 'pt', label: 'PT', name: 'Português' },
 ]
 
-/** Botões PT / EN do topo. */
+/** Botões EN / PT do topo. */
 export function LangSwitch() {
   const lang = useLang()
   return (

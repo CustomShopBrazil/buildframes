@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Navigate, useSearchParams } from 'react-router'
 import { api } from '../api'
 import { ItemDrawer, MasteryCard } from '../components/MasteryCard'
 import { categoryLabel } from '../components/labels'
@@ -15,33 +15,40 @@ import type { MasteryCatalog, MasteryItem } from '../types'
 const PAGE = 120
 const int = (n: number) => formatStat(n, 'int')
 
-export default function Regions() {
+type By = 'region' | 'update'
+
+/** `/regions` e `/updates`: a mesma tela, com o catálogo agrupado de um jeito ou de outro. */
+export default function Regions({ by }: { by: By }) {
   const all = useAsync(() => api.mastery(), [])
   return (
     <>
       <div className="page-head">
         <div>
-          <div className="kicker">{t('Regiões e updates', 'Regions and updates')}</div>
-          <h1>{t('Maestria por região', 'Mastery by region')}</h1>
+          <div className="kicker">{t('Maestria', 'Mastery')}</div>
+          <h1>{by === 'update' ? t('Maestria por update', 'Mastery by update') : t('Maestria por região', 'Mastery by region')}</h1>
           <p>
-            {t(
-              'Escolha uma região ou um update e veja tudo que dá maestria nele: warframes, armas, companheiros, Archwing, Necramechs e peças modulares.',
-              'Pick a region or an update and see everything in it that gives mastery: warframes, weapons, companions, Archwing, Necramechs and modular parts.',
-            )}
+            {by === 'update'
+              ? t(
+                  'Escolha um update e veja tudo que ele trouxe que dá maestria: warframes, armas, companheiros, Archwing, Necramechs e peças modulares.',
+                  'Pick an update and see everything it brought that gives mastery: warframes, weapons, companions, Archwing, Necramechs and modular parts.',
+                )
+              : t(
+                  'Escolha uma região e veja tudo que dá maestria nela: warframes, armas, companheiros, Archwing, Necramechs e peças modulares.',
+                  'Pick a region and see everything in it that gives mastery: warframes, weapons, companions, Archwing, Necramechs and modular parts.',
+                )}
           </p>
         </div>
       </div>
-      <AsyncView state={all}>{(catalog) => <RegionBoard catalog={catalog} />}</AsyncView>
+      <AsyncView state={all}>{(catalog) => <RegionBoard by={by} catalog={catalog} />}</AsyncView>
     </>
   )
 }
 
-function RegionBoard({ catalog: { items, updates } }: { catalog: MasteryCatalog }) {
+function RegionBoard({ by, catalog: { items, updates } }: { by: By; catalog: MasteryCatalog }) {
   const p = useProgress()
   const lang = useLang()
-  // na URL, para dar para voltar e compartilhar a região
+  // na URL, para dar para voltar e compartilhar a escolha
   const [params, setParams] = useSearchParams()
-  const by = params.get('by') === 'update' ? 'update' : 'region'
   const selected = params.get('g')
   const [filter, setFilter] = useState<StatusFilter>('todo')
   const [category, setCategory] = useState('all')
@@ -57,8 +64,8 @@ function RegionBoard({ catalog: { items, updates } }: { catalog: MasteryCatalog 
   const group = sections.flatMap((s) => s.groups).find((g) => g.id === selected) ?? everything
   const updateName = useMemo(() => new Map(updates.map((u) => [u.id, u.name])), [updates])
 
-  const go = (nextBy: string, g: string | null) => {
-    setParams({ ...(nextBy === 'update' && { by: nextBy }), ...(g && g !== 'all' && { g }) })
+  const go = (g: string) => {
+    setParams(g === 'all' ? {} : { g })
     setCategory('all')
     setLimit(PAGE)
   }
@@ -80,7 +87,7 @@ function RegionBoard({ catalog: { items, updates } }: { catalog: MasteryCatalog 
     const mastered = g.items.filter((i) => p.items[i.unique_name] === 'mastered').length
     return (
       <li key={g.id}>
-        <button className="group" aria-pressed={g.id === group.id} onClick={() => go(by, g.id)}>
+        <button className="group" aria-pressed={g.id === group.id} onClick={() => go(g.id)}>
           <span>
             {g.label}
             {g.hint && <small>{g.hint}</small>}
@@ -96,18 +103,15 @@ function RegionBoard({ catalog: { items, updates } }: { catalog: MasteryCatalog 
     )
   }
 
+  // endereço antigo da aba Por update
+  if (by === 'region' && params.get('by') === 'update') {
+    return <Navigate to={`/updates${selected ? `?g=${encodeURIComponent(selected)}` : ''}`} replace />
+  }
+
   return (
     <div className="mastery">
       <aside className="side">
-        <nav className="panel groups" aria-label={t('Regiões e updates', 'Regions and updates')}>
-          <div className="tabs" role="tablist" aria-label={t('Agrupar por', 'Group by')}>
-            <button role="tab" className="tab" aria-selected={by === 'region'} onClick={() => go('region', null)}>
-              {t('Por região', 'By region')}
-            </button>
-            <button role="tab" className="tab" aria-selected={by === 'update'} onClick={() => go('update', null)}>
-              {t('Por update', 'By update')}
-            </button>
-          </div>
+        <nav className="panel groups" aria-label={by === 'update' ? 'Updates' : t('Regiões', 'Regions')}>
           <div className="group-scroll">
             <ul>{row(everything)}</ul>
             {sections.map((s, n) => (
@@ -219,8 +223,8 @@ function RegionBoard({ catalog: { items, updates } }: { catalog: MasteryCatalog 
           </a>
           )
           {t(
-            ', de onde também vem o update de cada item. As missões do mapa e os Intrínsecos ficam na aba Planetas.',
-            ', which also provides each item’s update. Star chart missions and intrinsics are in the Planets tab.',
+            ', de onde também vem o update de cada item. As missões do mapa e os Intrínsecos ficam em Planetas.',
+            ', which also provides each item’s update. Star chart missions and intrinsics are in Planets.',
           )}
         </p>
       </div>

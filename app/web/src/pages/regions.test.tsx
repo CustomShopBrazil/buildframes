@@ -52,9 +52,9 @@ describe('Regiões', () => {
 
   it('agrupa por update, do mais novo para o mais antigo', async () => {
     mockFetch({ '/api/mastery': catalog })
-    renderAt('/regions')
-    fireEvent.click(await screen.findByRole('tab', { name: 'Por update' }))
-    const nav = screen.getByRole('navigation', { name: 'Regiões e updates' })
+    renderAt('/regions?by=update') // o endereço antigo leva para /updates
+    const nav = await screen.findByRole('navigation', { name: 'Updates' })
+    expect(screen.getByRole('heading', { name: 'Maestria por update' })).toBeInTheDocument()
     const names = within(nav).getAllByRole('button').map((b) => b.textContent)
     expect(names).toEqual(['Tudo0/4', 'Warframe: TauU45 · 20260/2', 'Warframe: 1999U38 · 20240/1', 'Update não informado0/1'])
     fireEvent.click(screen.getByRole('button', { name: /^Warframe: Tau/ }))

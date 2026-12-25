@@ -4,7 +4,6 @@ import { groupDrops } from '../components/Drops'
 import { STORAGE_KEY, progress } from '../lib/progress'
 import { mockFetch } from '../test/fetch'
 import { renderAt } from '../test/render'
-import { mod } from '../test/data'
 import type { Drop, MasteryCatalog, MasteryItem } from '../types'
 
 const VOLT_PRIME = '/Lotus/Powersuits/Volt/VoltPrime'
@@ -45,10 +44,10 @@ beforeEach(() => {
   progress.reload()
 })
 
-describe('Maestria', () => {
+describe('Arsenal', () => {
   it('marca tenho/mestrado, soma o XP e salva no navegador', async () => {
     mockFetch({ '/api/mastery': catalog })
-    renderAt('/')
+    renderAt('/arsenal')
     const summary = await screen.findByRole('region', { name: 'Resumo' })
     expect(within(summary).getByText('/4')).toBeInTheDocument()
 
@@ -80,7 +79,7 @@ describe('Maestria', () => {
     )
     progress.reload()
     mockFetch({ '/api/mastery': catalog })
-    renderAt('/')
+    renderAt('/arsenal')
     const summary = await screen.findByRole('region', { name: 'Resumo' })
     expect(within(summary).getByText('9.198')).toBeInTheDocument() // 6000 + 24 + 174 + 3000
     expect(screen.getByRole('link', { name: /^Mapa normal/ })).toHaveTextContent('1/2')
@@ -90,7 +89,7 @@ describe('Maestria', () => {
 
   it('filtra por categoria, busca, ordena e marca itens acima do MR', async () => {
     mockFetch({ '/api/mastery': catalog })
-    renderAt('/')
+    renderAt('/arsenal')
     await screen.findByRole('region', { name: 'Resumo' })
     fireEvent.click(screen.getByRole('button', { name: /^Primárias/ }))
     expect(screen.queryByRole('button', { name: 'Detalhes de Volt' })).not.toBeInTheDocument()
@@ -118,7 +117,7 @@ describe('Maestria', () => {
         items: [d({ source: 'Earth/Mantle (Capture)', detail: 'Rotation A', item: 'Meso V2 Relic', chance: 12.5 })],
       },
     })
-    renderAt('/')
+    renderAt('/arsenal')
     fireEvent.click(await screen.findByRole('button', { name: 'Detalhes de Volt Prime' }))
     const drawer = await screen.findByRole('dialog', { name: 'Volt Prime' })
     expect(await within(drawer).findByText('Neuroptics Blueprint')).toBeInTheDocument()
@@ -149,7 +148,7 @@ describe('Maestria', () => {
       '/api/mastery': catalog,
       [`/api/drops?for=${enc('/Lotus/Weapons/Tenno/Rifle/Rifle')}`]: { name: 'Braton', items: [] },
     })
-    renderAt('/')
+    renderAt('/arsenal')
     fireEvent.click(await screen.findByRole('button', { name: 'Detalhes de Braton' }))
     expect(await screen.findByText(/Mercado, da pesquisa do Dojo/)).toBeInTheDocument()
   })
@@ -169,7 +168,7 @@ describe('Maestria', () => {
         },
       },
     })
-    renderAt('/')
+    renderAt('/arsenal')
     fireEvent.click(await screen.findByRole('button', { name: 'Detalhes de Braton' }))
     const drawer = await screen.findByRole('dialog', { name: 'Braton' })
     expect(await within(drawer).findByText(/purchased from the Market for 25,000 Credits/)).toBeInTheDocument()
@@ -186,7 +185,7 @@ describe('Maestria', () => {
     progress.reload()
     mockFetch({ '/api/mastery': catalog })
     const { created, restore } = mockDownload()
-    renderAt('/')
+    renderAt('/arsenal')
     const panel = within(await screen.findByRole('region', { name: 'Seu progresso' }))
     fireEvent.click(panel.getByRole('button', { name: 'Baixar cópia' }))
     expect(created).toHaveBeenCalledOnce()
@@ -197,52 +196,6 @@ describe('Maestria', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(progress.get().items).toEqual({})
     restore()
-  })
-})
-
-describe('Coleção de mods', () => {
-  const serration = mod({ unique_name: '/Lotus/Upgrades/Mods/Rifle/WeaponDamageAmountMod', name: 'Serração', name_en: 'Serration', type: 'PRIMARY' })
-  const vitality = mod({ unique_name: '/Lotus/Upgrades/Mods/Warframe/AvatarHealthMaxMod', name: 'Vitalidade', type: 'WARFRAME' })
-  const companion = mod({ unique_name: '/Lotus/Upgrades/Mods/Sentinel/X', name: 'Fetch', type: 'SENTINEL' })
-
-  it('marca os mods que tenho e mostra onde o que falta cai', async () => {
-    mockFetch({
-      '/api/mods': [serration, vitality, companion],
-      [`/api/drops?for=${enc(serration.unique_name)}`]: {
-        name: 'Serration',
-        items: [
-          d({ section: 'modByAvatar', source: 'Tusk Thumper', item: 'Serration', chance: 12.5, source_chance: 15 }),
-          d({ source: 'Earth/Mantle (Capture)', item: 'Serration', chance: 7.69 }),
-        ],
-      },
-    })
-    renderAt('/mods')
-    expect(await screen.findByText('Vitalidade')).toBeInTheDocument()
-    expect(screen.queryByText('Serração')).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Tenho Vitalidade' }))
-    expect(progress.get().mods[vitality.unique_name]).toBe(true)
-    // "Não tenho" é o padrão: o mod marcado sai da lista
-    await waitFor(() => expect(screen.queryByText('Vitalidade')).not.toBeInTheDocument())
-    expect(screen.getByText('Você tem todos daqui. 🎉')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Companheiros' }))
-    expect(screen.getByText('Fetch')).toBeInTheDocument()
-
-    // a busca também aceita o nome em inglês
-    fireEvent.change(screen.getByLabelText('Buscar mod'), { target: { value: 'serration' } })
-    fireEvent.click(screen.getByText('Serração'))
-    const drawer = await screen.findByRole('dialog', { name: 'Serração' })
-    const rows = await within(drawer).findAllByRole('listitem')
-    // ordenado pela chance final: missão 7,69% > inimigo 15% × 12,5% = 1,88%
-    expect(rows[0]).toHaveTextContent('Earth/Mantle (Capture)7,69%')
-    expect(rows[1]).toHaveTextContent('Tusk Thumper1,88%')
-    expect(within(drawer).getByRole('link', { name: 'Serration na wiki oficial' })).toHaveAttribute(
-      'href',
-      'https://wiki.warframe.com/w/Serration',
-    )
-    fireEvent.click(within(drawer).getByRole('button', { name: 'Tenho Serração' }))
-    expect(progress.get().mods[serration.unique_name]).toBe(true)
   })
 })
 
@@ -284,7 +237,7 @@ describe('Salvar progresso', () => {
     const pick = (content: string) =>
       fireEvent.change(dialog.getByLabelText('Arquivo de progresso'), { target: { files: [new File([content], 'p.json')] } })
     pick(JSON.stringify({ version: 1, mr: 3, items: { [VOLT_PRIME]: 'mastered' }, mods: {} }))
-    expect(await dialog.findByText('Progresso recuperado: 1 itens e 0 mods.')).toBeInTheDocument()
+    expect(await dialog.findByText('Progresso recuperado: 1 itens e 0 missões.')).toBeInTheDocument()
     pick('oi')
     expect(await dialog.findByText(/Arquivo inválido/)).toBeInTheDocument()
     expect(progress.get().items[VOLT_PRIME]).toBe('mastered') // o arquivo ruim não mexe em nada
@@ -292,8 +245,8 @@ describe('Salvar progresso', () => {
   })
 
   it('o foco fica no modal e Esc fecha', async () => {
-    mockFetch({ '/api/mods': [] })
-    renderAt('/mods')
+    mockFetch({ '/api/mastery': catalog })
+    renderAt('/regions')
     screen.getByRole('button', { name: 'Salvar progresso' }).focus()
     const dialog = openDialog()
     const tab = (shiftKey = false) => fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey })

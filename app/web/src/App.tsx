@@ -1,12 +1,13 @@
-import { NavLink, Route, Routes } from 'react-router'
+import { Link, Navigate, NavLink, Route, Routes } from 'react-router'
 import { BackupButton } from './components/Backup'
 import { Logo } from './components/Icons'
 import { LangSwitch } from './components/LangSwitch'
+import { Nav } from './components/Nav'
 import { t, useLang } from './lib/i18n'
 import Arsenal from './pages/Arsenal'
 import ItemPage from './pages/ItemPage'
-import Mastery from './pages/Mastery'
-import ModsCollection from './pages/ModsCollection'
+import Landing, { Home } from './pages/Landing'
+import MasteryGuide from './pages/MasteryGuide'
 import Planets from './pages/Planets'
 import Regions from './pages/Regions'
 
@@ -21,17 +22,11 @@ export default function App() {
             TENNOS <span>PATH</span>
           </div>
         </NavLink>
-        <nav className="nav">
-          <NavLink to="/" end>
-            {t('Maestria', 'Mastery')}
-          </NavLink>
-          <NavLink to="/planets">{t('Planetas', 'Planets')}</NavLink>
-          <NavLink to="/regions">{t('Regiões', 'Regions')}</NavLink>
-          <NavLink to="/mods">Mods</NavLink>
-          <NavLink to="/arsenal">Arsenal</NavLink>
-        </nav>
+        <Nav />
         <div className="spacer" />
-        <span className="source">{t('Dados oficiais da Digital Extremes', 'Official Digital Extremes data')}</span>
+        <Link className="source" to="/about">
+          {t('Sobre o site', 'About')}
+        </Link>
         <div className="tools">
           <LangSwitch />
           <BackupButton />
@@ -39,11 +34,15 @@ export default function App() {
       </header>
       <main>
         <Routes>
-          <Route path="/" element={<Mastery />} />
-          <Route path="/planets" element={<Planets />} />
-          <Route path="/regions" element={<Regions />} />
-          <Route path="/mods" element={<ModsCollection />} />
+          <Route path="/" element={<Home />} />
+          <Route path="/about" element={<Landing />} />
+          <Route path="/mastery" element={<MasteryGuide />} />
           <Route path="/arsenal" element={<Arsenal />} />
+          <Route path="/planets" element={<Planets />} />
+          <Route path="/regions" element={<Regions key="region" by="region" />} />
+          <Route path="/updates" element={<Regions key="update" by="update" />} />
+          {/* página que saiu do site */}
+          <Route path="/mods" element={<Navigate to="/mastery" replace />} />
           <Route path="/item" element={<ItemPage />} />
           <Route path="*" element={<div className="panel empty">{t('Página não encontrada.', 'Page not found.')}</div>} />
         </Routes>

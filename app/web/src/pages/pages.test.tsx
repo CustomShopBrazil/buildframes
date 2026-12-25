@@ -1,39 +1,11 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { STORAGE_KEY, progress } from '../lib/progress'
 import { mockFetch } from '../test/fetch'
 import { renderAt } from '../test/render'
 import { braton, volt } from '../test/data'
-import type { ArsenalItem } from '../types'
 
-const arsenal: ArsenalItem[] = [
-  { unique_name: volt.unique_name, name: 'Volt', name_en: 'Volt', category: 'warframe', image: 'https://img/volt.png', mastery_req: 0, weapon_class: null, max_rank: 30 },
-  { unique_name: '/Lotus/Powersuits/Mag/Mag', name: 'Mag', name_en: 'Mag', category: 'warframe', image: null, mastery_req: 0, weapon_class: null, max_rank: 30 },
-  { unique_name: braton.unique_name, name: 'Braton', name_en: 'Braton', category: 'primary', image: null, mastery_req: 0, weapon_class: 'rifle', max_rank: 30 },
-]
 const enc = encodeURIComponent
-describe('Arsenal', () => {
-  it('lista por categoria e busca pelo nome', async () => {
-    mockFetch({ '/api/arsenal': arsenal })
-    renderAt('/arsenal')
-    expect(await screen.findByText('Volt')).toBeInTheDocument()
-    expect(screen.getByText('Mag')).toBeInTheDocument()
-    expect(screen.queryByText('Braton')).not.toBeInTheDocument()
-
-    fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'vo' } })
-    expect(screen.queryByText('Mag')).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('tab', { name: /Primárias/ }))
-    fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: '' } })
-    expect(await screen.findByText('Braton')).toBeInTheDocument()
-    expect(screen.getByText('Rifle · MR 0')).toBeInTheDocument()
-  })
-
-  it('mostra o erro quando o back falha', async () => {
-    mockFetch({ '/api/arsenal': () => ({ status: 502, body: { error: 'data_warframe indisponível' } }) })
-    renderAt('/arsenal')
-    expect(await screen.findByRole('alert')).toHaveTextContent('data_warframe indisponível')
-  })
-})
 
 describe('Página do item', () => {
   it('mostra atributos, habilidades sem marcações, onde conseguir e a wiki', async () => {
@@ -68,16 +40,65 @@ describe('Página do item', () => {
 })
 
 describe('Navegação', () => {
-  it('não tem mais builds e mostra o novo nome', () => {
-    mockFetch({ '/api/arsenal': [] })
-    renderAt('/')
-    expect(screen.getByRole('link', { name: 'Tennos Path' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Minhas builds' })).not.toBeInTheDocument()
+  const empty = { updates: [], items: [], nodes: [] }
+
+  it('Maestria tem Arsenal, Planetas e Regiões no submenu, e Por update fica ao lado', () => {
+    mockFetch({ '/api/mastery': empty })
+    renderAt('/mastery')
+    const nav = within(screen.getByRole('navigation', { name: 'Principal' }))
+    expect(nav.getAllByRole('link').map((a) => a.textContent)).toEqual(['Maestria', 'Por update'])
+
+    const toggle = nav.getByRole('button', { name: 'Submenu de Maestria' })
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(nav.getAllByRole('link').map((a) => a.textContent)).toEqual(['Maestria', 'Arsenal', 'Planetas', 'Regiões', 'Por update'])
+    fireEvent.click(nav.getByRole('link', { name: 'Planetas' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Planetas e Steel Path' })).toBeInTheDocument()
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(nav.getByRole('link', { name: 'Maestria' })).toHaveClass('active')
+
+    fireEvent.click(toggle)
+    fireEvent.keyDown(nav.getByRole('link', { name: 'Regiões' }), { key: 'Escape' })
+    expect(nav.queryByRole('link', { name: 'Regiões' })).not.toBeInTheDocument()
+    expect(toggle).toHaveFocus()
+
+    fireEvent.click(nav.getByRole('link', { name: 'Por update' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Maestria por update' })).toBeInTheDocument()
+    expect(nav.getByRole('link', { name: 'Maestria' })).not.toHaveClass('active')
+  })
+
+  it('/mods saiu do site e leva para a Maestria', () => {
+    mockFetch({ '/api/mastery': empty })
+    renderAt('/mods')
+    expect(screen.getByRole('heading', { level: 1, name: 'Como ganhar maestria' })).toBeInTheDocument()
   })
 
   it('rota desconhecida (inclusive as antigas de build)', () => {
     mockFetch({})
     renderAt('/build/new')
     expect(screen.getByText('Página não encontrada.')).toBeInTheDocument()
+  })
+})
+
+describe('Como ganhar maestria', () => {
+  it('explica cada fonte dentro do lugar certo, com o progresso e o link', async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mr: null, items: { '/Lotus/A': 'mastered' }, mods: {}, steel: { N: true }, intrinsics: { tactical: 2 } }))
+    progress.reload()
+    const item = {
+      unique_name: '/Lotus/A', name: 'A', name_en: 'A', category: 'primary', image: null, mastery_req: 0, weapon_class: null, max_rank: 30,
+      mastery_xp: 3000, buildable: true, update: null, regions: [],
+    }
+    const node = { id: 'N', name: 'N', planet: 'Earth', mission_type: 'Capture', mastery_xp: 24, min_level: 1, max_level: 3 }
+    mockFetch({ '/api/mastery': { updates: [], items: [item], nodes: [node] } })
+    renderAt('/mastery')
+    const place = (name: string) => within(screen.getByRole('region', { name }))
+    expect(await place('Arsenal').findByText('1 de 1 itens mestrados')).toBeInTheDocument()
+    expect(place('Arsenal').getByText('Necramechs').closest('li')).toHaveTextContent('8.000 XP')
+    expect(place('Planetas').getByText('Junções').closest('li')).toHaveTextContent('1.000 XP')
+    expect(place('Planetas').getByText('1 de 2 missões · 2 de 90 ranks de Intrínsecos')).toBeInTheDocument()
+    expect(place('Regiões').getByRole('link')).toHaveAttribute('href', '/regions')
+    expect(screen.getByRole('link', { name: 'Mastery Rank' })).toHaveAttribute('href', 'https://wiki.warframe.com/w/Mastery_Rank')
+    localStorage.clear()
+    progress.reload()
   })
 })
