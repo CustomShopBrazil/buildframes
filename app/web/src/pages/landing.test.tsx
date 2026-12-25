@@ -10,11 +10,20 @@ const item = (unique_name: string, name: string, over: Partial<MasteryItem> = {}
   mastery_xp: 6000, buildable: true, update: '0', regions: [], ...over,
 })
 const VOLT_PRIME = '/Lotus/Powersuits/Volt/VoltPrime'
+const STARTER_WEAPONS = [
+  ['Rifle/Rifle', 'Braton'],
+  ['Pistol/Pistol', 'Lato'],
+  ['Melee/LongSword/LongSword', 'Skana'],
+  ['Bows/HuntingBow', 'Paris'],
+  ['ThrowingWeapons/Kunai', 'Kunai'],
+  ['Melee/Staff/Staff', 'Bo'],
+]
 const catalog: MasteryCatalog = {
   updates: [{ id: '45', name: 'Warframe: Tau', number: '45', released: '2026-12-09' }],
   items: [
     item('/Lotus/Powersuits/Volt/Volt', 'Volt'),
     item(VOLT_PRIME, 'Volt Prime'),
+    ...STARTER_WEAPONS.map(([id, name]) => item(`/Lotus/Weapons/Tenno/${id}`, name, { mastery_xp: 3000 })),
     item('/Lotus/Powersuits/Brysko', 'Brysko', { update: '45' }),
   ],
   nodes: [{ id: 'SolNode63', name: 'Mantle', planet: 'Earth', mission_type: 'Capture', mastery_xp: 24, min_level: 1, max_level: 3 }],
@@ -31,7 +40,8 @@ describe('Página inicial', () => {
     mockFetch({ '/api/mastery': catalog })
     renderAt('/')
     const demo = within(await screen.findByRole('region', { name: 'Experimente' }))
-    // só os itens iniciais
+    // só os itens iniciais, com as duas armas de cada categoria
+    for (const [, name] of STARTER_WEAPONS) expect(demo.getByRole('button', { name: `Mestrei ${name}` })).toBeInTheDocument()
     expect(demo.queryByRole('button', { name: 'Mestrei Volt Prime' })).not.toBeInTheDocument()
     fireEvent.click(demo.getByRole('button', { name: 'Mestrei Volt' }))
     await waitFor(() => expect(demo.getByRole('status')).toHaveTextContent('6.000 XP · MR 1'))

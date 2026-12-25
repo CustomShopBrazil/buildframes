@@ -14,7 +14,7 @@ import type { GameUpdate, MasteryCatalog, MasteryItem } from '../types'
 
 const int = (n: number) => formatStat(n, 'int')
 
-/** O que todo jogador encontra no começo do jogo. */
+/** O que um jogador novo pode escolher na quest Awakening. Cada coluna da grade é uma categoria de arma. */
 const STARTERS = [
   '/Lotus/Powersuits/Excalibur/Excalibur',
   '/Lotus/Powersuits/Mag/Mag',
@@ -22,6 +22,9 @@ const STARTERS = [
   '/Lotus/Weapons/Tenno/Rifle/Rifle',
   '/Lotus/Weapons/Tenno/Pistol/Pistol',
   '/Lotus/Weapons/Tenno/Melee/LongSword/LongSword',
+  '/Lotus/Weapons/Tenno/Bows/HuntingBow',
+  '/Lotus/Weapons/Tenno/ThrowingWeapons/Kunai',
+  '/Lotus/Weapons/Tenno/Melee/Staff/Staff',
 ]
 const DROP_EXAMPLE = '/Lotus/Powersuits/Volt/VoltPrime'
 

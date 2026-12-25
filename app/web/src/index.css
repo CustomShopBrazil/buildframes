@@ -1637,7 +1637,13 @@ button.mod-card:hover {
   text-align: center;
 }
 .demo-grid .thumb {
-  aspect-ratio: 4 / 3;
+  aspect-ratio: auto;
+  height: 112px;
+}
+.demo-grid .thumb img {
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
 }
 .demo-grid .wiki-link {
   display: none;
@@ -1774,7 +1780,7 @@ button.mod-card:hover {
 /* espaço da demonstração, que só aparece quando os dados chegam */
 @media (min-width: 901px) {
   .hero {
-    min-height: 660px;
+    min-height: 806px;
   }
 }
 @media (max-width: 480px) {
