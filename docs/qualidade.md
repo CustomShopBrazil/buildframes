@@ -119,7 +119,7 @@ Ficam em `.github/workflows/` e são **pipelines de PR**. Rodam em:
 
 Elas **não rodam no merge** nem em push direto em `master`/`stage`. O código
 que chega nessas branches já passou por elas no PR. O que acontece depois do
-merge fica para as pipelines de deploy.
+merge fica para a [pipeline de deploy](deploy.md).
 
 | Workflow | Arquivo | O que roda |
 |---|---|---|
