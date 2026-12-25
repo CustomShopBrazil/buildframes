@@ -112,11 +112,11 @@ Each project takes care of its own artifacts. A new service in `api/` must bring
   | `/mastery` | How to earn mastery, summarized from the wiki, and where to mark each thing |
   | `/arsenal` | Arsenal: what the player owns and has mastered, the XP and matching MR, and where each item drops |
   | `/planets` | Planets: missions and Junctions by planet, on the normal star chart and on the Steel Path (`?v=steel`), and Intrinsics (`?v=intrinsics`) |
-  | `/regions` | Regions: everything that gives mastery in each region (`?g=tau`) |
+  | `/regions` | By region: everything that gives mastery in each region (`?g=tau`) |
   | `/updates` | By update: everything that gives mastery in each update (`?g=38`) |
   | `/item?u=<uniqueName>` | Item: image, base stats, where to get it, damage by type or abilities, and the wiki link |
 
-- **Menu:** Mastery (with Arsenal, Planets and Regions in its submenu) and By update, in
+- **Menu:** Mastery (with Arsenal and Planets in its submenu), By region and By update, in
   `src/components/Nav.tsx`. `/mods` left the site and redirects to `/mastery`; the back's
   `/api/mods` and `/api/arsenal` routes are still there. Mods that players had already
   marked stay in their saved progress.

@@ -86,12 +86,12 @@ export default function MasteryGuide() {
 
       <Place
         to="/regions"
-        name={t('Regiões', 'Regions')}
+        name={t('Por região', 'By region')}
         about={t(
           'Os mesmos itens do Arsenal, separados por onde você consegue cada um. Use para decidir onde jogar: marcar aqui ou lá dá no mesmo.',
           'The same items as the Arsenal, split by where you get each one. Use it to decide where to play: marking here or there is the same.',
         )}
-        action={t('Abrir as Regiões', 'Open Regions')}
+        action={t('Abrir Por região', 'Open By region')}
       />
 
       <section className="guide-notes">
