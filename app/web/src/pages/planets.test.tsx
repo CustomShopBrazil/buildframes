@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { progress } from '../lib/progress'
 import { mockFetch } from '../test/fetch'
@@ -29,7 +29,7 @@ describe('Planetas', () => {
     mockFetch({ '/api/mastery': catalog })
     renderAt('/planets')
     fireEvent.click(await screen.findByRole('checkbox', { name: /Mantle/ }))
-    expect(summary()).toHaveTextContent('1 de 3 missões · 24 de 1.031 XP de maestria')
+    await waitFor(() => expect(summary()).toHaveTextContent('1 de 3 missões · 24 de 1.031 XP de maestria'))
     expect(screen.getByText('Junção')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('tab', { name: 'Steel Path' }))

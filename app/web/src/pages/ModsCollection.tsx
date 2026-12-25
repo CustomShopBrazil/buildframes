@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { api } from '../api'
-import { Backup } from '../components/Backup'
 import { Drawer } from '../components/Drawer'
 import { DropsPanel } from '../components/Drops'
 import { ModCard } from '../components/ModCard'
@@ -105,10 +104,6 @@ function Collection({ mods }: { mods: Mod[] }) {
               )
             })}
           </ul>
-        </section>
-        <section className="panel">
-          <h3>Backup</h3>
-          <Backup />
         </section>
       </aside>
 

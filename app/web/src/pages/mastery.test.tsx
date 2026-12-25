@@ -30,6 +30,14 @@ const voltPrimeDrops = {
   ],
 }
 const enc = encodeURIComponent
+/** O jsdom não baixa arquivos: conta os downloads pedidos. */
+function mockDownload() {
+  const created = vi.fn(() => 'blob:x')
+  URL.createObjectURL = created
+  URL.revokeObjectURL = vi.fn()
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  return { created, restore: () => click.mockRestore() }
+}
 const card = (name: string) => screen.getByRole('button', { name: `Detalhes de ${name}` })
 
 beforeEach(() => {
@@ -173,32 +181,22 @@ describe('Maestria', () => {
     expect(within(drawer).getByRole('link', { name: 'CC BY-NC-SA 3.0' })).toBeInTheDocument()
   })
 
-  it('exporta, importa e apaga o progresso', async () => {
+  it('o painel baixa uma cópia e apaga o progresso', async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mr: null, items: { [VOLT_PRIME]: 'mastered' }, mods: {} }))
+    progress.reload()
     mockFetch({ '/api/mastery': catalog })
-    const created = vi.fn(() => 'blob:x')
-    URL.createObjectURL = created
-    URL.revokeObjectURL = vi.fn()
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const { created, restore } = mockDownload()
     renderAt('/')
-    await screen.findByRole('region', { name: 'Resumo' })
-    fireEvent.click(screen.getByRole('button', { name: 'Exportar' }))
-    expect(created).toHaveBeenCalled()
-    expect(click).toHaveBeenCalled()
+    const panel = within(await screen.findByRole('region', { name: 'Seu progresso' }))
+    fireEvent.click(panel.getByRole('button', { name: 'Baixar cópia' }))
+    expect(created).toHaveBeenCalledOnce()
 
-    const file = new File([JSON.stringify({ version: 1, mr: 3, items: { [VOLT_PRIME]: 'mastered' }, mods: {} })], 'p.json')
-    fireEvent.change(screen.getByLabelText('Arquivo de progresso'), { target: { files: [file] } })
-    expect(await screen.findByText('Importado: 1 itens e 0 mods.')).toBeInTheDocument()
-    expect(progress.get().items[VOLT_PRIME]).toBe('mastered')
-
-    fireEvent.change(screen.getByLabelText('Arquivo de progresso'), { target: { files: [new File(['oi'], 'x.json')] } })
-    expect(await screen.findByText(/Arquivo inválido/)).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Apagar' }))
+    fireEvent.click(panel.getByRole('button', { name: 'Apagar' }))
     expect(progress.get().items).not.toEqual({})
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Apagar tudo' }))
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(progress.get().items).toEqual({})
-    click.mockRestore()
+    restore()
   })
 })
 
@@ -263,5 +261,48 @@ describe('groupDrops', () => {
         ],
       },
     ])
+  })
+})
+
+describe('Salvar progresso', () => {
+  const openDialog = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar progresso' }))
+    return within(screen.getByRole('dialog', { name: 'Salvar seu progresso' }))
+  }
+
+  it('explica, baixa e importa pelo modal do topo', async () => {
+    mockFetch({ '/api/mastery': catalog })
+    const { created, restore } = mockDownload()
+    renderAt('/planets')
+    const dialog = openDialog()
+    expect(dialog.getByText(/só neste navegador/)).toBeInTheDocument()
+    expect(dialog.getByRole('button', { name: 'Baixar' })).toHaveFocus()
+    fireEvent.click(dialog.getByRole('button', { name: 'Baixar' }))
+    expect(created).toHaveBeenCalledOnce()
+    expect(dialog.getByRole('status')).toHaveTextContent('Cópia baixada')
+
+    const pick = (content: string) =>
+      fireEvent.change(dialog.getByLabelText('Arquivo de progresso'), { target: { files: [new File([content], 'p.json')] } })
+    pick(JSON.stringify({ version: 1, mr: 3, items: { [VOLT_PRIME]: 'mastered' }, mods: {} }))
+    expect(await dialog.findByText('Progresso recuperado: 1 itens e 0 mods.')).toBeInTheDocument()
+    pick('oi')
+    expect(await dialog.findByText(/Arquivo inválido/)).toBeInTheDocument()
+    expect(progress.get().items[VOLT_PRIME]).toBe('mastered') // o arquivo ruim não mexe em nada
+    restore()
+  })
+
+  it('o foco fica no modal e Esc fecha', async () => {
+    mockFetch({ '/api/mods': [] })
+    renderAt('/mods')
+    screen.getByRole('button', { name: 'Salvar progresso' }).focus()
+    const dialog = openDialog()
+    const tab = (shiftKey = false) => fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey })
+    tab(true)
+    expect(dialog.getByRole('button', { name: 'Fechar' })).toHaveFocus()
+    tab()
+    expect(dialog.getByRole('button', { name: 'Baixar' })).toHaveFocus()
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Salvar progresso' })).toHaveFocus()
   })
 })
