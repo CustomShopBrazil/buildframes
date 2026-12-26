@@ -4,18 +4,21 @@ use std::sync::Arc;
 
 use axum::{
     Json, Router,
+    extract::DefaultBodyLimit,
     extract::{Path, Query, State},
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{delete, get, post},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use crate::{
+    account,
     catalog::{Catalog, CatalogError, DropQuery},
     collection,
+    mail::Mailer,
 };
 
 const DEFAULT_LOCALE: &str = "pt";
@@ -24,6 +27,9 @@ const DEFAULT_LOCALE: &str = "pt";
 pub struct AppState {
     pub pool: PgPool,
     pub catalog: Arc<Catalog>,
+    pub mailer: Arc<dyn Mailer>,
+    /// Endereço do site, para o link mágico (sem `/` no fim).
+    pub public_url: Arc<str>,
 }
 
 pub fn router(state: AppState) -> Router {
@@ -36,14 +42,24 @@ pub fn router(state: AppState) -> Router {
                 .route("/items/{*unique_name}", get(item))
                 .route("/mods", get(mods))
                 .route("/drops", get(drops))
-                .route("/mastery", get(mastery)),
+                .route("/mastery", get(mastery))
+                .route("/auth/login", post(account::request_login))
+                .route("/auth/verify", post(account::verify))
+                .route("/auth/me", get(account::me))
+                .route("/auth/logout", post(account::logout))
+                .route("/account", delete(account::delete_account))
+                .route(
+                    "/progress",
+                    get(account::get_progress).put(account::put_progress),
+                )
+                .layer(DefaultBodyLimit::max(account::MAX_PROGRESS_BYTES)),
         )
         .with_state(state)
 }
 
 // ---------- erros ----------
 
-pub struct ApiError(StatusCode, String);
+pub struct ApiError(pub StatusCode, pub String);
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
@@ -73,7 +89,7 @@ fn bad_request(msg: &str) -> ApiError {
     ApiError(StatusCode::BAD_REQUEST, msg.into())
 }
 
-type ApiResult<T> = Result<T, ApiError>;
+pub type ApiResult<T> = Result<T, ApiError>;
 
 #[derive(Serialize)]
 struct Health {

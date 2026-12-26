@@ -55,6 +55,10 @@ services:
       DATABASE_URL: postgres://tennopath:${POSTGRES_PASSWORD}@db:5432/tennopath
       DATA_WARFRAME_URL: http://data-warframe:8081
       RUST_LOG: info
+      # contas: endereço do site (link mágico, cookie Secure)
+      PUBLIC_URL: ${PUBLIC_URL:?defina PUBLIC_URL no .env}
+    # o SMTP que manda o link, gravado pelo workflow de deploy (SMTP_HOST, SMTP_PASSWORD...)
+    env_file: .env.smtp
 
   web:
     <<: *comum

@@ -10,6 +10,7 @@ use axum::{
 use buildsframe_api::{
     catalog::Catalog,
     db,
+    mail::MemoryMailer,
     routes::{AppState, router},
 };
 use http_body_util::BodyExt;
@@ -53,6 +54,8 @@ async fn app(opts: PgConnectOptions, data_url: &str) -> Router {
     router(AppState {
         pool,
         catalog: Arc::new(Catalog::new(data_url)),
+        mailer: Arc::new(MemoryMailer::default()),
+        public_url: "http://localhost:5173".into(),
     })
 }
 

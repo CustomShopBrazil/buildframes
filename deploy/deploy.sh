@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Roda NO SERVIDOR, na pasta do projeto (copiado pelo workflow de deploy).
 #
-#   WEB_PORT=<porta> ./deploy.sh <back> <data> <web>   sobe as três imagens
+#   WEB_PORT=<porta> PUBLIC_URL=https://<domínio> ./deploy.sh <back> <data> <web>   sobe as três imagens
 #   ./deploy.sh --rollback                             volta para as imagens anteriores
 #
 # .deploy_history guarda as imagens que subiram com sucesso (a versão atual é a última linha).
@@ -27,7 +27,10 @@ if [ ! -f .env ]; then
     "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env)
 fi
 touch "$HISTORY"
+# sem e-mail configurado o site sobe igual: só o pedido de link falha
+[ -f .env.smtp ] || (umask 077 && touch .env.smtp)
 [ -z "${WEB_PORT:-}" ] || grava WEB_PORT "$WEB_PORT"
+[ -z "${PUBLIC_URL:-}" ] || grava PUBLIC_URL "$PUBLIC_URL"
 WEB_PORT="$(valor WEB_PORT)"
 : "${WEB_PORT:?defina WEB_PORT}"
 

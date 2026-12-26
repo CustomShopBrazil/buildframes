@@ -2026,3 +2026,84 @@ button.mod-card:hover {
     gap: 12px;
   }
 }
+
+/* ---------- conta ---------- */
+
+.account-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.account-btn.warn {
+  border-color: var(--debuff);
+}
+.sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.sync-dot.saved {
+  background: var(--buff);
+}
+.sync-dot.saving,
+.sync-dot.idle {
+  background: var(--gold);
+}
+.sync-dot.offline,
+.sync-dot.error {
+  background: var(--debuff);
+}
+.sync-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -8px 0 18px;
+  font-size: 14px;
+}
+.account-email {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.modal .account-note {
+  margin: -8px 0 18px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--gold);
+}
+.login-form .field {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.login-form input {
+  padding: 10px 12px;
+  font-size: 15px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+}
+.modal .fine-print {
+  margin: 0 0 18px;
+  font-size: 12px;
+}
+.login-page,
+.privacy {
+  max-width: 640px;
+  margin: 40px auto;
+  padding: 28px 30px;
+}
+.login-page p,
+.privacy p,
+.privacy li {
+  line-height: 1.6;
+  color: var(--muted);
+}
+.privacy h2 {
+  margin-top: 26px;
+  font-size: 17px;
+}

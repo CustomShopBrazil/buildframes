@@ -7,25 +7,29 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** O JSON da resposta (ex.: o progresso do servidor num 409). */
+    public body?: unknown,
   ) {
     super(message)
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, {
     ...init,
     headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
   })
   if (!res.ok) {
     let message = `${res.status} ${res.statusText}`
+    let body: unknown
     try {
-      const body = (await res.json()) as { error?: string }
-      if (body.error) message = body.error
+      body = await res.json()
+      const error = (body as { error?: unknown } | null)?.error
+      if (typeof error === 'string') message = error
     } catch {
       // corpo sem JSON: fica a mensagem do status
     }
-    throw new ApiError(res.status, message)
+    throw new ApiError(res.status, message, body)
   }
   return (res.status === 204 ? undefined : res.json()) as Promise<T>
 }

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
+<title>{{subject}}</title>
+</head>
+<!-- Mesmo visual do site (app/web/src/index.css), em tabelas e estilos inline: e-mail não aceita CSS moderno. -->
+<body style="margin:0;padding:0;background:#06080d;">
+<div style="display:none;max-height:0;overflow:hidden;">{{intro}}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#06080d;">
+<tr><td align="center" style="padding:40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+    <tr><td style="padding:0 0 24px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td style="padding-right:12px;vertical-align:middle;"><img src="{{site}}/brand/apple-touch-icon.png" width="32" height="32" alt="" style="display:block;border:0;"></td>
+        <td style="vertical-align:middle;font-family:'Rajdhani','Segoe UI',Arial,sans-serif;font-size:20px;font-weight:700;letter-spacing:4px;color:#e7e2d6;">TENNOS <span style="color:#d6b46c;">PATH</span></td>
+      </tr></table>
+    </td></tr>
+    <tr><td style="background:#0e131d;border:1px solid #3a3326;padding:32px 30px;">
+      <h1 style="margin:0 0 14px;font-family:'Rajdhani','Segoe UI',Arial,sans-serif;font-size:24px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#d6b46c;">{{title}}</h1>
+      <p style="margin:0 0 26px;font-family:Inter,'Segoe UI',Arial,sans-serif;font-size:15px;line-height:1.6;color:#8f97a8;">{{intro}}</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td style="background:#1a1812;border:1px solid #7d6a44;">
+          <a href="{{link}}" style="display:inline-block;padding:12px 26px;font-family:'Rajdhani','Segoe UI',Arial,sans-serif;font-size:15px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#d6b46c;text-decoration:none;">{{button}}</a>
+        </td>
+      </tr></table>
+      <p style="margin:26px 0 0;font-family:Inter,'Segoe UI',Arial,sans-serif;font-size:12px;line-height:1.6;color:#5d6576;">{{fallback}}<br><a href="{{link}}" style="color:#b89a5c;word-break:break-all;">{{link}}</a></p>
+      <p style="margin:22px 0 0;padding:12px 14px;border-left:3px solid #d6b46c;background:#121825;font-family:Inter,'Segoe UI',Arial,sans-serif;font-size:13px;line-height:1.55;color:#e7e2d6;">{{outro}}</p>
+    </td></tr>
+    <tr><td style="padding:20px 4px 0;font-family:Inter,'Segoe UI',Arial,sans-serif;font-size:12px;line-height:1.6;color:#5d6576;">{{footer}}</td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>

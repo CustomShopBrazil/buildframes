@@ -1,6 +1,7 @@
 /**
- * Progresso do jogador (o que tem, o que já mestrou, os mods coletados), salvo só
- * neste navegador (`localStorage`), sem login. Exportar/importar serve de backup.
+ * Progresso do jogador (o que tem, o que já mestrou, os mods coletados), salvo neste
+ * navegador (`localStorage`). Sem conta fica só aqui; com conta, `account.ts` sincroniza
+ * com o servidor. Exportar/importar serve de backup.
  */
 import { useSyncExternalStore } from 'react'
 
@@ -94,6 +95,47 @@ export function parseProgress(value: unknown): Progress {
   }
 }
 
+const unionSet = (a: Record<string, true>, b: Record<string, true>) => ({ ...a, ...b })
+
+/**
+ * Junta dois progressos sem perder nada que foi marcado: mestrado vence ter, partes e
+ * conjuntos se unem, o maior rank de Intrínseco e o maior MR ficam.
+ */
+export function mergeProgress(a: Progress, b: Progress): Progress {
+  const items: Record<string, ItemStatus> = { ...a.items }
+  for (const [k, v] of Object.entries(b.items)) if (items[k] !== 'mastered') items[k] = v
+  const parts: Record<string, string[]> = {}
+  for (const k of new Set([...Object.keys(a.parts), ...Object.keys(b.parts)])) {
+    if (!items[k]) parts[k] = [...new Set([...(a.parts[k] ?? []), ...(b.parts[k] ?? [])])]
+  }
+  const intrinsics = { ...a.intrinsics }
+  for (const [k, v] of Object.entries(b.intrinsics)) intrinsics[k] = Math.max(intrinsics[k] ?? 0, v)
+  const mr = a.mr === null ? b.mr : b.mr === null ? a.mr : Math.max(a.mr, b.mr)
+  const updated = [a.updated_at, b.updated_at].filter((d): d is string => d !== null).sort()
+  return {
+    version: 1,
+    mr,
+    items,
+    parts,
+    mods: unionSet(a.mods, b.mods),
+    nodes: unionSet(a.nodes, b.nodes),
+    steel: unionSet(a.steel, b.steel),
+    intrinsics,
+    updated_at: updated.at(-1) ?? null,
+  }
+}
+
+/** Texto que muda só quando as marcações mudam (ignora a data e a ordem das chaves). */
+export function progressKey(p: Progress): string {
+  const sorted = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? [...v].sort().map(sorted)
+      : isObject(v)
+        ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])]))
+        : v
+  return JSON.stringify(sorted({ ...p, updated_at: null }))
+}
+
 function read(): Progress {
   try {
     let raw = localStorage.getItem(STORAGE_KEY)
@@ -156,6 +198,8 @@ export function useProgress(): Progress {
 
 export const progress = {
   get: () => current,
+  /** Avisa a cada mudança (a sincronização da conta usa). */
+  subscribe,
   isPersisted: () => persisted,
   /** `null` = não tem. Mestrado implica ter. */
   setItem(uniqueName: string, status: ItemStatus | null) {
@@ -217,6 +261,17 @@ export const progress = {
   },
   reset() {
     write(empty())
+  },
+  /** Troca tudo pelo progresso que veio do servidor (sem mudar a data dele). */
+  replace(next: Progress) {
+    current = next
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(current))
+      persisted = true
+    } catch {
+      persisted = false
+    }
+    emit()
   },
   /** Relê do `localStorage` (testes). */
   reload() {
