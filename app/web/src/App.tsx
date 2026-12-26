@@ -2,10 +2,12 @@ import { useEffect } from 'react'
 import { Link, Navigate, NavLink, Route, Routes } from 'react-router'
 import { AccountButton } from './components/Account'
 import { BackupButton } from './components/Backup'
+import { FeedbackButton } from './components/Feedback'
 import { Logo } from './components/Icons'
 import { LangSwitch } from './components/LangSwitch'
 import { Nav } from './components/Nav'
 import { account } from './lib/account'
+import { REPO_URL } from './lib/feedback'
 import { t, useLang } from './lib/i18n'
 import Arsenal from './pages/Arsenal'
 import ItemPage from './pages/ItemPage'
@@ -64,10 +66,11 @@ export default function App() {
           )}
         </p>
         <div className="footer-links">
+          <FeedbackButton />
           <Link className="link" to="/privacy">
             {t('Privacidade', 'Privacy')}
           </Link>
-          <a className="link" href="https://github.com/suethttps/Tennopath" target="_blank" rel="noreferrer">
+          <a className="link" href={REPO_URL} target="_blank" rel="noreferrer">
             {t('Código no GitHub', 'Code on GitHub')}
           </a>
         </div>

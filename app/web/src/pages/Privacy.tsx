@@ -1,3 +1,4 @@
+import { REPO_URL } from '../lib/feedback'
 import { t } from '../lib/i18n'
 
 /** `/privacy`: o que o site guarda, para quê e como apagar. */
@@ -42,7 +43,7 @@ export default function Privacy() {
       </p>
       <p>
         {t('Dúvidas: abra uma issue no ', 'Questions: open an issue on ')}
-        <a className="link" href="https://github.com/suethttps/Tennopath/issues" target="_blank" rel="noreferrer">
+        <a className="link" href={`${REPO_URL}/issues`} target="_blank" rel="noreferrer">
           GitHub
         </a>
         .
