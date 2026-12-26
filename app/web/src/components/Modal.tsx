@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 type Props = { title: string; alert?: boolean; onClose: () => void; children: ReactNode }
 
 /**
- * Janela sobre a página. O foco começa no botão com `data-autofocus` e não sai dela; Esc ou um
+ * Janela sobre a página. O foco começa no controle com `data-autofocus` e não sai dela; Esc ou um
  * clique fora fecham. Fica no `body`: dentro de um `.panel`, o recorte a cortaria.
  */
 export function Modal({ title, alert = false, onClose, children }: Props) {
@@ -27,7 +27,7 @@ export function Modal({ title, alert = false, onClose, children }: Props) {
       onClose()
     } else if (e.key === 'Tab') {
       e.preventDefault()
-      const controls = [...(box.current?.querySelectorAll<HTMLElement>('button:enabled, input:enabled:not([hidden])') ?? [])]
+      const controls = [...(box.current?.querySelectorAll<HTMLElement>('button:enabled, input:enabled:not([hidden]), textarea, a[href]') ?? [])]
       const at = controls.indexOf(document.activeElement as HTMLElement)
       const next = e.shiftKey ? (at <= 0 ? controls.length - 1 : at - 1) : (at + 1) % controls.length
       controls[next]?.focus()
