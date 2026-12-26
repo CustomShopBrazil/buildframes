@@ -18,6 +18,7 @@ use crate::{
         drops,
         items::{self, KIND_COMPANION, KIND_WARFRAME, KIND_WEAPON},
         mods::{Mod, ModSet, UpgradesExport},
+        parts,
         stats::EffectKind,
     },
     wiki::WikiClient,
@@ -29,6 +30,10 @@ const UPGRADES: &str = "ExportUpgrades";
 const WARFRAMES: &str = "ExportWarframes";
 const WEAPONS: &str = "ExportWeapons";
 const COMPANIONS: &str = "ExportSentinels";
+/// Which parts build each item. Same content in every language, so only the base one is read.
+const RECIPES: &str = "ExportRecipes";
+/// Names of those parts.
+const RESOURCES: &str = "ExportResources";
 const MANIFEST: &str = "ExportManifest";
 /// A tabela de drops fica registrada em `export_files` com este nome.
 const DROPS: &str = "droptables";
@@ -44,7 +49,7 @@ const NO_LOCALE: &str = "all";
 const WIKI_MAX_AGE: Duration = Duration::from_secs(7 * 86400);
 
 /// Exports por idioma, na ordem em que são processados.
-const LOCALIZED: [&str; 4] = [UPGRADES, WARFRAMES, WEAPONS, COMPANIONS];
+const LOCALIZED: [&str; 6] = [UPGRADES, WARFRAMES, WEAPONS, COMPANIONS, RECIPES, RESOURCES];
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Changed {
@@ -62,6 +67,8 @@ pub struct Summary {
     pub items_removed: u64,
     pub item_translations: u64,
     pub images: u64,
+    /// Rows written to `item_parts` (0 = no change).
+    pub item_parts: u64,
     /// Linhas da tabela de drops gravadas (0 = sem mudança).
     pub drops: u64,
     /// Falha ao baixar os drops (não interrompe o resto da sincronização).
@@ -194,6 +201,9 @@ impl Syncer {
             let index = self.client.fetch_index(locale).await?;
             let is_base = locale == BASE_LOCALE;
             for export in LOCALIZED {
+                if export == RECIPES && !is_base {
+                    continue;
+                }
                 let Some(entry) = index.iter().find(|e| e.export == export).cloned() else {
                     // só os mods são obrigatórios; os demais são pulados com aviso
                     if export == UPGRADES {
@@ -217,6 +227,13 @@ impl Syncer {
                     UPGRADES => {
                         self.apply_upgrades(&mut tx, &raw, is_base, locale, summary)
                             .await?
+                    }
+                    RECIPES => {
+                        summary.item_parts =
+                            db::replace_parts(&mut tx, &parts::parts(&raw)).await?;
+                    }
+                    RESOURCES => {
+                        db::replace_part_names(&mut tx, locale, &parts::names(&raw)).await?;
                     }
                     _ => {
                         let (kind, items) = match export {
@@ -260,6 +277,7 @@ impl Syncer {
             tracing::warn!(error = %format!("{e:#}"), "falha ao sincronizar a tabela de drops");
             summary.drops_error = Some(format!("{e:#}"));
         }
+        db::rebuild_vaulted(&self.pool).await?;
         if let Some(wiki) = &self.wiki {
             if let Err(e) = self.sync_wiki_data(wiki, summary).await {
                 tracing::warn!(error = %format!("{e:#}"), "falha ao ler os módulos da wiki");

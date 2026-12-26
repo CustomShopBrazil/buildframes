@@ -1,0 +1,60 @@
+{
+  "ExportResources": [
+    {
+      "uniqueName": "/Lotus/Types/Items/MiscItems/AlloyPlate",
+      "name": "Liga Metálica",
+      "description": "Chapa de aço-carbono usada para reforçar a armadura dos Grineer.\r\n\r\nLocalização: Vênus, Fobos, Ceres, Júpiter, Plutão e Sedna.",
+      "codexSecret": false,
+      "parentName": "/Lotus/Types/Items/MiscItems/ResourceItem"
+    },
+    {
+      "uniqueName": "/Lotus/Types/Items/MiscItems/Morphic",
+      "name": "Mórficos",
+      "description": "Um sólido amorfo, possivelmente de tecnologia Orokin.\r\n\r\nLocalização: Mercúrio, Marte, Fobos, Europa e Plutão.",
+      "codexSecret": false,
+      "parentName": "/Lotus/Types/Items/MiscItems/ResourceItem"
+    },
+    {
+      "uniqueName": "/Lotus/Types/Items/MiscItems/OrokinCell",
+      "name": "Célula Orokin",
+      "description": "Célula de Energia ancestral da era Orokin.\r\n\r\nLocalização: Ceres, Saturno e Deimos.",
+      "codexSecret": false,
+      "parentName": "/Lotus/Types/Items/MiscItems/ResourceItem"
+    },
+    {
+      "uniqueName": "/Lotus/Types/Items/MiscItems/Plastids",
+      "name": "Plastídeos",
+      "description": "Uma massa repugnante de tecido composto de nano-infestação.\r\n\r\nLocalização: Fobos, Saturno, Urano, Plutão e Éris Mortem.",
+      "codexSecret": false,
+      "parentName": "/Lotus/Types/Items/MiscItems/ResourceItem"
+    },
+    {
+      "uniqueName": "/Lotus/Types/Items/MiscItems/Salvage",
+      "name": "Sucata",
+      "description": "Metais de alto valor, coletados das sucatas de guerras.\r\n\r\nLocalização: Marte, Júpiter e Sedna.",
+      "codexSecret": false,
+      "parentName": "/Lotus/Types/Items/MiscItems/ResourceItem"
+    },
+    {
+      "uniqueName": "/Lotus/Types/Recipes/WarframeRecipes/VOLTChassisComponent",
+      "name": "Volt: Chassi",
+      "description": "Chassi componente do Warframe Volt.",
+      "codexSecret": false,
+      "parentName": "/Lotus/Types/Items/MiscItems/WarframeComponentItem"
+    },
+    {
+      "uniqueName": "/Lotus/Types/Recipes/WarframeRecipes/VOLTHelmetComponent",
+      "name": "Volt: Neurovisor",
+      "description": "Neurovisor componente do Warframe Volt.",
+      "codexSecret": false,
+      "parentName": "/Lotus/Types/Items/MiscItems/WarframeComponentItem"
+    },
+    {
+      "uniqueName": "/Lotus/Types/Recipes/WarframeRecipes/VOLTSystemsComponent",
+      "name": "Volt: Sistemas",
+      "description": "Sistemas componentes do Warframe Volt.",
+      "codexSecret": false,
+      "parentName": "/Lotus/Types/Items/MiscItems/WarframeComponentItem"
+    }
+  ]
+}

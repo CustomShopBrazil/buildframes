@@ -90,8 +90,6 @@ export function groupDrops(drops: Drop[]): Part[] {
   return [...parts.values()].sort((a, b) => a.item.localeCompare(b.item))
 }
 
-const SHOWN = 8
-
 /** Onde conseguir um item ou mod, pela tabela de drops oficial da DE. */
 export function DropsPanel({ uniqueName, kind }: { uniqueName: string; kind: 'item' | 'mod' }) {
   const state = useAsync(() => api.drops(uniqueName), [uniqueName])
@@ -140,39 +138,37 @@ function WikiAcquisitionView({ wiki }: { wiki: WikiAcquisition }) {
   )
 }
 
+/** Shows the best source; the arrow opens the others. */
 function PartDrops({ part, base }: { part: Part; base: string }) {
-  const [all, setAll] = useState(false)
+  const [open, setOpen] = useState(false)
   const others = useMemo(() => [...part.others].sort((a, b) => effectiveChance(b) - effectiveChance(a)), [part.others])
   const label = partLabel(part.item, base)
+  const rows = [
+    ...part.relics.map((r) => <RelicRow key={r.name} relic={r} />),
+    ...others.map((d, i) => (
+      <li key={i}>
+        <span className="tag">{sectionLabel(d.section)}</span>
+        <span className="where">
+          {d.source}
+          {d.detail && <small> · {d.detail}</small>}
+        </span>
+        <span className="chance" title={d.source_chance != null ? `${pct(d.source_chance)} ${t('de drop', 'drop chance')} × ${pct(d.chance)}` : d.rarity ?? ''}>
+          {pct(effectiveChance(d))}
+        </span>
+      </li>
+    )),
+  ]
+  const hidden = rows.length - 1
   return (
     <div className="drop-part">
       {label && <h4>{label}</h4>}
-      {part.relics.length > 0 && (
-        <ul className="drop-list">
-          {part.relics.map((r) => (
-            <RelicRow key={r.name} relic={r} />
-          ))}
-        </ul>
-      )}
-      {others.length > 0 && (
-        <ul className="drop-list">
-          {(all ? others : others.slice(0, SHOWN)).map((d, i) => (
-            <li key={i}>
-              <span className="tag">{sectionLabel(d.section)}</span>
-              <span className="where">
-                {d.source}
-                {d.detail && <small> · {d.detail}</small>}
-              </span>
-              <span className="chance" title={d.source_chance != null ? `${pct(d.source_chance)} ${t('de drop', 'drop chance')} × ${pct(d.chance)}` : d.rarity ?? ''}>
-                {pct(effectiveChance(d))}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {others.length > SHOWN && (
-        <button className="link" onClick={() => setAll(!all)}>
-          {all ? t('Mostrar menos', 'Show less') : t(`Ver todas as ${others.length} fontes`, `Show all ${others.length} sources`)}
+      <ul className="drop-list">{open ? rows : rows.slice(0, 1)}</ul>
+      {hidden > 0 && (
+        <button className="drop-more" aria-expanded={open} aria-label={`${open ? t('Menos fontes', 'Fewer sources') : t(`Mais ${hidden} fontes`, `${hidden} more sources`)}: ${label ?? base}`} onClick={() => setOpen(!open)}>
+          {open ? t('Menos', 'Less') : t(`Mais ${hidden}`, `${hidden} more`)}
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+            <path d="M1.5 3.5 5 7l3.5-3.5" />
+          </svg>
         </button>
       )}
     </div>

@@ -27,6 +27,46 @@ describe('progresso no navegador', () => {
     expect(stored().mods).toEqual({})
   })
 
+  describe('parts', () => {
+    const VOLT = '/Lotus/Powersuits/Volt/Volt'
+    const all = ['/B', '/Chassis', '/Systems']
+
+    it('checking the last part marks the item as owned', () => {
+      progress.setPart(VOLT, '/B', true, all)
+      progress.setPart(VOLT, '/Systems', true, all)
+      expect(progress.get().parts).toEqual({ [VOLT]: ['/B', '/Systems'] })
+      expect(progress.get().items).toEqual({})
+      progress.setPart(VOLT, '/Chassis', true, all)
+      expect(progress.get().items).toEqual({ [VOLT]: 'owned' })
+      expect(progress.get().parts).toEqual({})
+    })
+
+    it('an owned item has every part, and unchecking one leaves the others', () => {
+      progress.setItem(VOLT, 'owned')
+      progress.setPart(VOLT, '/B', false, all)
+      expect(progress.get().items).toEqual({})
+      expect(progress.get().parts).toEqual({ [VOLT]: ['/Chassis', '/Systems'] })
+      progress.setPart(VOLT, '/Chassis', false, all)
+      progress.setPart(VOLT, '/Systems', false, all)
+      expect(progress.get().parts).toEqual({})
+    })
+
+    it('mastery is not lost by unchecking a part', () => {
+      progress.setItem(VOLT, 'mastered')
+      progress.setPart(VOLT, '/B', false, all)
+      expect(progress.get().items).toEqual({ [VOLT]: 'mastered' })
+    })
+
+    it('goes into the backup, and bad data is ignored', () => {
+      progress.setPart(VOLT, '/B', true, all)
+      const copy = progress.exportJson()
+      progress.reset()
+      expect(progress.importJson(copy).parts).toEqual({ [VOLT]: ['/B'] })
+      const parts = { '/A': ['/x', '/x', 3, 'y'], '/Owned': ['/x'], '/Empty': [], '/Bad': 'x' }
+      expect(parseProgress({ version: 1, items: { '/Owned': 'owned' }, mods: {}, parts }).parts).toEqual({ '/A': ['/x'] })
+    })
+  })
+
   it('volta ao recarregar a página', () => {
     progress.setItem('/Lotus/Powersuits/Volt/Volt', 'owned')
     progress.reload()

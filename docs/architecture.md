@@ -128,12 +128,20 @@ Each project takes care of its own artifacts. A new service in `api/` must bring
     `src/lib/mastery.ts` converts it to the matching MR. When players fill in their MR,
     items that need a higher one are flagged.
   - **Where to get it:** `src/components/Drops.tsx` groups the drops by part and merges
-    the refinements of each relic. It also warns when a relic is vaulted and shows where
-    it drops. For items that are not in the table, it shows the acquisition text from the
+    the refinements of each relic. Each part shows its best source, and an arrow opens the
+    others. It also warns when a relic is vaulted and shows where it drops. Items with a
+    part that no longer drops get a **Vaulted** badge on their image. For items that are not in the table, it shows the acquisition text from the
     official wiki, with credit and the CC BY-NC-SA 3.0 license.
 - **Missions without XP:** each planet panel has a short notice naming the missions that
   give no mastery XP, from `NO_XP` in `src/lib/starChart.ts`. It is kept by hand, because
   the service only stores the missions that give XP.
+- **Parts:** the side panel of each item lists its blueprint and components
+  (`src/components/PartsList.tsx`), with one checkbox each. Checking the last one marks the
+  item as owned, and an owned item counts as having them all. Progress only stores the parts
+  of unfinished items (`parts`), and those items show as **Farming**, with the count.
+  Clicking Owned on an item built from parts opens a dialog with the same list and an
+  "I have them all" button (`src/components/PartsDialog.tsx`). A mastered item keeps its list locked, so nobody loses the
+  mastery by mistake.
 - **Regions and updates:** `src/lib/regions.ts` has the names and order of the regions;
   the ids come from `api/data_warframe/src/regions.rs`. A region that is new in the
   service shows up by its id until it gets a name here.
@@ -184,7 +192,7 @@ Each project takes care of its own artifacts. A new service in `api/` must bring
 | GET | `/api/mods` | Every collectible mod, one per name (no PvP, beginner or riven mods) |
 | GET | `/api/drops?for=<unique_name>` | Where the item (with its parts) or the mod drops, from the official table |
 | GET | `/api/drops?name=<name>` | Where something drops, by its English name, such as a relic |
-| GET | `/api/mastery` | The items that give mastery, with update and regions, and the star chart missions (`nodes`) |
+| GET | `/api/mastery` | The items that give mastery, with parts, update and regions, and the star chart missions (`nodes`) |
 
 All catalog routes accept `locale` (default `pt`). If data_warframe is down, they answer
 `502`. Drop and mastery queries also stay in memory for 10 minutes.
@@ -198,8 +206,8 @@ Logs are controlled by `RUST_LOG` (default in `mise.toml`:
   (Postgres, with migrations).
 - **Sources:** DE's official endpoints (PublicExport). It syncs mods
   (`ExportUpgrades`), warframes (`ExportWarframes`), weapons (`ExportWeapons`) and
-  companions (`ExportSentinels`) in `en` and `pt`, plus images (`ExportManifest`) and the
-  drop table (`warframe.com/droptables`). The official WARFRAME Wiki fills in what DE does
+  companions (`ExportSentinels`) in `en` and `pt`, plus the parts of each item
+  (`ExportRecipes`, `ExportResources`), images (`ExportManifest`) and the drop table (`warframe.com/droptables`). The official WARFRAME Wiki fills in what DE does
   not publish: how to get items that do not drop, the update of each item and the star
   chart.
 - **Sync:** on startup and every `DATA_WF_SYNC_INTERVAL` (3h). It only downloads an
@@ -216,7 +224,7 @@ Logs are controlled by `RUST_LOG` (default in `mise.toml`:
 | GET | `/items` | Warframes, weapons and companions (`kind`, `category`, `q`, `buildable`, `locale`...) |
 | GET | `/items/{unique_name}` | One item |
 | GET | `/drops?for=` / `?name=` | Where an item, part, mod or relic drops |
-| GET | `/mastery` | The items that give mastery, with update and regions, and the star chart missions |
+| GET | `/mastery` | The items that give mastery, with parts, update and regions, and the star chart missions |
 | GET | `/sync/status` | Last sync and hashes |
 | POST | `/sync` | Syncs now |
 

@@ -15,6 +15,7 @@ use crate::parse::{
     drops::Drop,
     items::Item,
     mods::{Mod, ModSet},
+    parts::Part,
 };
 use crate::{
     regions,
@@ -340,6 +341,58 @@ pub async fn upsert_images(
     Ok(written)
 }
 
+/// Replaces every item's parts list.
+pub async fn replace_parts(
+    tx: &mut Transaction<'_, Postgres>,
+    parts: &[Part],
+) -> sqlx::Result<u64> {
+    sqlx::query("DELETE FROM item_parts")
+        .execute(&mut **tx)
+        .await?;
+    let items: Vec<&str> = parts.iter().map(|p| p.item.as_str()).collect();
+    let names: Vec<&str> = parts.iter().map(|p| p.part.as_str()).collect();
+    let blueprints: Vec<bool> = parts.iter().map(|p| p.is_blueprint).collect();
+    let counts: Vec<i32> = parts.iter().map(|p| p.count).collect();
+    let positions: Vec<i32> = parts.iter().map(|p| p.position).collect();
+    let written = sqlx::query(
+        "INSERT INTO item_parts (item_unique_name, part_unique_name, is_blueprint, count, position)
+         SELECT * FROM UNNEST($1::text[], $2::text[], $3::bool[], $4::int[], $5::int[])",
+    )
+    .bind(&items)
+    .bind(&names)
+    .bind(&blueprints)
+    .bind(&counts)
+    .bind(&positions)
+    .execute(&mut **tx)
+    .await?
+    .rows_affected();
+    Ok(written)
+}
+
+/// Replaces the part names in one language.
+pub async fn replace_part_names(
+    tx: &mut Transaction<'_, Postgres>,
+    locale: &str,
+    names: &[(String, String)],
+) -> sqlx::Result<()> {
+    sqlx::query("DELETE FROM part_names WHERE locale = $1")
+        .bind(locale)
+        .execute(&mut **tx)
+        .await?;
+    let (ids, labels): (Vec<&str>, Vec<&str>) =
+        names.iter().map(|(u, n)| (u.as_str(), n.as_str())).unzip();
+    sqlx::query(
+        "INSERT INTO part_names (unique_name, locale, name)
+         SELECT u, $1, n FROM UNNEST($2::text[], $3::text[]) AS x(u, n)",
+    )
+    .bind(locale)
+    .bind(&ids)
+    .bind(&labels)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
 /// Troca a tabela de drops inteira (são ~45 mil linhas).
 pub async fn replace_drops(
     tx: &mut Transaction<'_, Postgres>,
@@ -566,6 +619,33 @@ pub async fn rebuild_regions(pool: &PgPool) -> sqlx::Result<u64> {
     .rows_affected();
     tx.commit().await?;
     Ok(written)
+}
+
+/// Marks the items that cannot be farmed today: some part only comes from vaulted relics.
+/// Drops belong to the item with the longest matching name, as in `GET /drops`.
+pub async fn rebuild_vaulted(pool: &PgPool) -> sqlx::Result<()> {
+    sqlx::query(
+        "WITH part AS (
+           SELECT d.item_key, bool_or(d.section <> 'relicRewards' OR EXISTS (
+             SELECT 1 FROM drops r
+             WHERE r.item_key = lower(d.source) AND r.section <> 'relicRewards')) AS available
+           FROM (SELECT DISTINCT item_key, section, source FROM drops) d
+           WHERE d.item_key IN (SELECT item_key FROM drops WHERE section = 'relicRewards')
+           GROUP BY d.item_key
+         ), gone AS (
+           SELECT it.unique_name FROM items it JOIN part p
+             ON p.item_key = lower(it.name) OR left(p.item_key, length(it.name) + 1) = lower(it.name) || ' '
+           WHERE NOT p.available AND it.mastery_xp IS NOT NULL AND it.removed_at IS NULL
+             AND NOT EXISTS (
+               SELECT 1 FROM items o WHERE o.removed_at IS NULL AND length(o.name) > length(it.name)
+                 AND (p.item_key = lower(o.name) OR left(p.item_key, length(o.name) + 1) = lower(o.name) || ' '))
+         )
+         UPDATE items SET vaulted = NOT vaulted
+         WHERE vaulted <> (unique_name IN (SELECT unique_name FROM gone))",
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 // ---------- execuções ----------

@@ -121,10 +121,13 @@ describe('Arsenal', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Detalhes de Volt Prime' }))
     const drawer = await screen.findByRole('dialog', { name: 'Volt Prime' })
     expect(await within(drawer).findByText('Neuroptics Blueprint')).toBeInTheDocument()
+    // only the best source of each part, until the arrow opens the others
+    const relicNames = () => within(drawer).getAllByRole('button', { name: /Relic$/ }).map((b) => b.textContent)
+    expect(relicNames()).toEqual(['Meso V2 Relic', 'Neo N9 Relic'])
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Mais 1 fontes: Neuroptics Blueprint' }))
     // refinamentos em ordem; a relíquia que dá para farmar vem antes da fora de circulação
     expect(within(drawer).getByText(/Intacta 11% · Radiante 20%/)).toBeInTheDocument()
-    const relics = within(drawer).getAllByRole('button', { name: /Relic$/ }).map((b) => b.textContent)
-    expect(relics).toEqual(['Meso V2 Relic', 'Neo N9 Relic', 'Axi V1 Relic'])
+    expect(relicNames()).toEqual(['Meso V2 Relic', 'Neo N9 Relic', 'Axi V1 Relic'])
     expect(within(drawer).getByText('Fora de circulação')).toBeInTheDocument()
 
     fireEvent.click(within(drawer).getByRole('button', { name: 'Axi V1 Relic' }))
@@ -257,5 +260,92 @@ describe('Salvar progresso', () => {
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Salvar progresso' })).toHaveFocus()
+  })
+})
+
+describe('Vaulted items', () => {
+  it('are flagged on the card and in the side panel', async () => {
+    mockFetch({ '/api/mastery': { ...catalog, items: [items[0], { ...items[1], vaulted: true }] }, [`/api/drops?for=${enc(VOLT_PRIME)}`]: voltPrimeDrops })
+    renderAt('/arsenal')
+    await screen.findByRole('button', { name: 'Detalhes de Volt Prime' })
+    expect(within(card('Volt Prime')).getByText('No vault')).toBeInTheDocument()
+    expect(within(card('Volt')).queryByText('No vault')).not.toBeInTheDocument()
+    fireEvent.click(card('Volt Prime'))
+    expect(within(screen.getByRole('dialog', { name: 'Volt Prime' })).getByText('No vault')).toBeInTheDocument()
+  })
+})
+
+describe('Parts of an item', () => {
+  const part = (id: string, name: string | null, name_en: string | null, count = 1) => ({ id, name, name_en, count })
+  const withParts = (parts: MasteryItem['parts']) => ({ ...catalog, items: [{ ...items[1], parts }] })
+  const open = async (parts: MasteryItem['parts']) => {
+    mockFetch({ '/api/mastery': withParts(parts), [`/api/drops?for=${enc(VOLT_PRIME)}`]: voltPrimeDrops })
+    renderAt('/arsenal')
+    fireEvent.click(await screen.findByRole('button', { name: 'Detalhes de Volt Prime' }))
+    return within(screen.getByRole('dialog', { name: 'Volt Prime' }))
+  }
+
+  it('checking them all marks the item as owned, and the other way around', async () => {
+    const drawer = await open([part('/B', null, null), part('/C', 'Volt Prime: Chassi', 'Volt Prime Chassis'), part('/P', 'Bronco', 'Bronco', 2)])
+    const list = within(drawer.getByRole('region', { name: 'Partes' }))
+    const owned = drawer.getByRole('button', { name: 'Tenho Volt Prime' })
+    expect(list.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Diagrama', 'Chassi', 'Bronco×2'])
+
+    for (const box of list.getAllByRole('checkbox')) {
+      expect(owned).toHaveAttribute('aria-pressed', 'false')
+      fireEvent.click(box)
+    }
+    expect(owned).toHaveAttribute('aria-pressed', 'true')
+    expect(list.getByText('3/3')).toBeInTheDocument()
+
+    fireEvent.click(list.getByRole('checkbox', { name: /Chassi/ }))
+    expect(owned).toHaveAttribute('aria-pressed', 'false')
+    expect(list.getByText('2/3')).toBeInTheDocument()
+
+    expect(drawer.getByRole('button', { name: 'Farmando Volt Prime: 2 de 3 partes' })).toBe(owned)
+  })
+
+  it('Owned asks for the parts: some of them is Farming, all of them is Owned', async () => {
+    mockFetch({ '/api/mastery': withParts([part('/B', null, null), part('/C', 'Volt Prime: Chassi', 'Volt Prime Chassis')]) })
+    renderAt('/arsenal')
+    fireEvent.click(await screen.findByRole('button', { name: 'Tenho Volt Prime' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Partes de Volt Prime' }))
+    expect(progress.get().items).toEqual({})
+
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Chassi' }))
+    expect(dialog.getByRole('status')).toHaveTextContent('Faltam 1 de 2: o item fica como Farmando.')
+    fireEvent.click(dialog.getByRole('button', { name: 'Pronto' }))
+    // the click inside the dialog must not open the card behind it
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(progress.get().items).toEqual({})
+    expect(within(card('Volt Prime')).getByText('Farmando 1/2')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Farmando Volt Prime: 1 de 2 partes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tenho todas' }))
+    expect(progress.get().items).toEqual({ [VOLT_PRIME]: 'owned' })
+    expect(screen.queryByText('Farmando 1/2')).not.toBeInTheDocument()
+
+    // already owned: one click still unmarks it
+    fireEvent.click(screen.getByRole('button', { name: 'Tenho Volt Prime' }))
+    expect(progress.get().items).toEqual({})
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('an item without parts is marked right away', async () => {
+    mockFetch({ '/api/mastery': withParts([]) })
+    renderAt('/arsenal')
+    fireEvent.click(await screen.findByRole('button', { name: 'Tenho Volt Prime' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(progress.get().items).toEqual({ [VOLT_PRIME]: 'owned' })
+  })
+
+  it('tells when the item has no parts', async () => {
+    const drawer = await open([])
+    expect(drawer.getByText('Este item não tem partes separadas.')).toBeInTheDocument()
+  })
+
+  it('shows nothing before the recipes are synced', async () => {
+    const drawer = await open(null)
+    expect(drawer.queryByRole('region', { name: 'Partes' })).not.toBeInTheDocument()
   })
 })

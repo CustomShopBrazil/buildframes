@@ -421,6 +421,11 @@ struct MasteryRow {
     update: Option<String>,
     /// De onde vem (ver `src/regions.rs`).
     regions: Vec<String>,
+    /// Some part only comes from relics that no longer drop.
+    vaulted: bool,
+    /// `[{id, name, name_en, count}]`; no names = the item's own blueprint. Empty = not built
+    /// from parts, `null` = recipes not synced yet.
+    parts: Option<Value>,
 }
 
 /// `GET /mastery`: os itens que dão maestria, com o update em que saíram e de onde vêm, e
@@ -431,13 +436,26 @@ async fn list_mastery(
 ) -> ApiResult<Json<Value>> {
     let items: Vec<MasteryRow> = sqlx::query_as(
         "SELECT it.unique_name, COALESCE(t.name, it.name) AS name, it.name AS name_en, it.category,
-           i.url AS image, it.mastery_req, it.mastery_xp, (it.stats->>'max_rank')::int AS max_rank,
+           i.url AS image, it.vaulted, it.mastery_req, it.mastery_xp, (it.stats->>'max_rank')::int AS max_rank,
            -- as peças modulares vêm da DE como pistolas
            CASE WHEN it.buildable THEN it.stats->>'weapon_class' END AS weapon_class, it.buildable,
            (SELECT r.update_id FROM wiki_releases r
             WHERE r.unique_name = it.unique_name OR r.name_key = lower(it.name)
             ORDER BY r.name_key = lower(it.name) DESC, r.unique_name = it.unique_name DESC LIMIT 1) AS update,
-           ARRAY(SELECT g.region FROM item_regions g WHERE g.item_unique_name = it.unique_name ORDER BY 1) AS regions
+           ARRAY(SELECT g.region FROM item_regions g WHERE g.item_unique_name = it.unique_name ORDER BY 1) AS regions,
+           CASE WHEN EXISTS (SELECT 1 FROM item_parts) THEN COALESCE((
+             SELECT jsonb_agg(jsonb_build_object(
+               'id', ip.part_unique_name, 'count', ip.count,
+               'name', CASE WHEN NOT ip.is_blueprint THEN COALESCE(pt.name, nt.name, pi.name, ne.name) END,
+               'name_en', CASE WHEN NOT ip.is_blueprint THEN COALESCE(pi.name, ne.name) END
+             ) ORDER BY ip.position)
+             FROM item_parts ip
+               LEFT JOIN items pi ON pi.unique_name = ip.part_unique_name
+               LEFT JOIN item_translations pt ON pt.unique_name = ip.part_unique_name AND pt.locale = $1
+               LEFT JOIN part_names ne ON ne.unique_name = ip.part_unique_name AND ne.locale = 'en'
+               LEFT JOIN part_names nt ON nt.unique_name = ip.part_unique_name AND nt.locale = $1
+             WHERE ip.item_unique_name = it.unique_name
+           ), '[]') END AS parts
          FROM items it
            LEFT JOIN item_translations t ON t.unique_name = it.unique_name AND t.locale = $1
            LEFT JOIN images i ON i.unique_name = it.unique_name

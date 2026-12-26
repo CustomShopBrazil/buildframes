@@ -1,0 +1,98 @@
+{
+  "ExportRecipes": [
+    {
+      "uniqueName": "/Lotus/Types/Recipes/WarframeRecipes/VOLTBlueprint",
+      "resultType": "/Lotus/Powersuits/Volt/Volt",
+      "buildPrice": 25000,
+      "buildTime": 86400,
+      "skipBuildTimePrice": 50,
+      "consumeOnUse": true,
+      "num": 1,
+      "codexSecret": false,
+      "ingredients": [
+        {
+          "ItemType": "/Lotus/Types/Recipes/WarframeRecipes/VOLTChassisComponent",
+          "ItemCount": 1,
+          "ProductCategory": "MiscItems"
+        },
+        {
+          "ItemType": "/Lotus/Types/Recipes/WarframeRecipes/VOLTHelmetComponent",
+          "ItemCount": 1,
+          "ProductCategory": "MiscItems"
+        },
+        {
+          "ItemType": "/Lotus/Types/Recipes/WarframeRecipes/VOLTSystemsComponent",
+          "ItemCount": 1,
+          "ProductCategory": "MiscItems"
+        },
+        {
+          "ItemType": "/Lotus/Types/Items/MiscItems/OrokinCell",
+          "ItemCount": 1,
+          "ProductCategory": "MiscItems"
+        }
+      ],
+      "secretIngredients": []
+    },
+    {
+      "uniqueName": "/Lotus/Types/Recipes/Weapons/AklexBlueprint",
+      "resultType": "/Lotus/Weapons/Tenno/Akimbo/AkLexPistols",
+      "buildPrice": 15000,
+      "buildTime": 43200,
+      "skipBuildTimePrice": 25,
+      "consumeOnUse": true,
+      "num": 1,
+      "codexSecret": false,
+      "ingredients": [
+        {
+          "ItemType": "/Lotus/Weapons/Tenno/Pistol/HeavyPistol",
+          "ItemCount": 1,
+          "ProductCategory": "Pistols"
+        },
+        {
+          "ItemType": "/Lotus/Weapons/Tenno/Pistol/HeavyPistol",
+          "ItemCount": 1,
+          "ProductCategory": "Pistols"
+        },
+        {
+          "ItemType": "/Lotus/Types/Items/MiscItems/OrokinCell",
+          "ItemCount": 1,
+          "ProductCategory": "MiscItems"
+        }
+      ],
+      "secretIngredients": []
+    },
+    {
+      "uniqueName": "/Lotus/Types/Recipes/Weapons/SkanaSwordBlueprint",
+      "resultType": "/Lotus/Weapons/Tenno/Melee/LongSword/LongSword",
+      "buildPrice": 15000,
+      "buildTime": 43200,
+      "skipBuildTimePrice": 35,
+      "consumeOnUse": true,
+      "num": 1,
+      "codexSecret": false,
+      "ingredients": [
+        {
+          "ItemType": "/Lotus/Types/Items/MiscItems/Morphic",
+          "ItemCount": 3,
+          "ProductCategory": "MiscItems"
+        },
+        {
+          "ItemType": "/Lotus/Types/Items/MiscItems/Salvage",
+          "ItemCount": 750,
+          "ProductCategory": "MiscItems"
+        },
+        {
+          "ItemType": "/Lotus/Types/Items/MiscItems/Plastids",
+          "ItemCount": 500,
+          "ProductCategory": "MiscItems"
+        },
+        {
+          "ItemType": "/Lotus/Types/Items/MiscItems/AlloyPlate",
+          "ItemCount": 1100,
+          "ProductCategory": "MiscItems"
+        }
+      ],
+      "secretIngredients": []
+    }
+  ]
+}
