@@ -130,6 +130,9 @@ select {
   font-size: 22px;
   letter-spacing: 0.22em;
 }
+.brand svg {
+  color: var(--gold);
+}
 .brand span {
   color: var(--gold);
 }
