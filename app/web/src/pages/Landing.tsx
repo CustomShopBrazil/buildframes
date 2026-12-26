@@ -144,18 +144,6 @@ export default function Landing() {
         </Link>
       </section>
 
-      <footer className="landing-footer">
-        <p>
-          {t(
-            'Projeto de fã, sem vínculo com a Digital Extremes. Warframe e suas imagens pertencem à Digital Extremes.',
-            'Fan project, not affiliated with Digital Extremes. Warframe and its images belong to Digital Extremes.',
-          )}
-        </p>
-        <a className="link" href="https://github.com/suethttps/Tennopath" target="_blank" rel="noreferrer">
-          {t('Código no GitHub', 'Code on GitHub')}
-        </a>
-      </footer>
-
       {open && <ItemDrawer item={open} stats={open.buildable} xp={open.mastery_xp} status={p.items[open.unique_name]} mr={p.mr} onClose={() => setOpen(null)} />}
     </div>
   )

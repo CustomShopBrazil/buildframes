@@ -47,6 +47,17 @@ export default function App() {
           <Route path="*" element={<div className="panel empty">{t('Página não encontrada.', 'Page not found.')}</div>} />
         </Routes>
       </main>
+      <footer className="site-footer">
+        <p>
+          {t(
+            'Projeto de fã, sem vínculo com a Digital Extremes. Warframe e suas imagens pertencem à Digital Extremes.',
+            'Fan project, not affiliated with Digital Extremes. Warframe and its images belong to Digital Extremes.',
+          )}
+        </p>
+        <a className="link" href="https://github.com/suethttps/Tennopath" target="_blank" rel="noreferrer">
+          {t('Código no GitHub', 'Code on GitHub')}
+        </a>
+      </footer>
     </div>
   )
 }

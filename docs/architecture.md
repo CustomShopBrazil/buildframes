@@ -120,6 +120,7 @@ Each project takes care of its own artifacts. A new service in `api/` must bring
   `src/components/Nav.tsx`. `/mods` left the site and redirects to `/mastery`; the back's
   `/api/mods` and `/api/arsenal` routes are still there. Mods that players had already
   marked stay in their saved progress.
+- **Footer:** every page shows the fan project notice and the GitHub link (`src/App.tsx`).
 - **Mastery:** designed for people coming back to the game.
   - **Marking:** each item has the "Owned" and "Mastered" buttons. The filters show what
     is left. Venari and Laika come with their warframes, so owning Khora or Brysko marks

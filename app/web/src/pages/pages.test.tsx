@@ -72,6 +72,12 @@ describe('Navegação', () => {
     expect(nav.getByRole('link', { name: 'Maestria' })).not.toHaveClass('active')
   })
 
+  it.each(['/about', '/mastery', '/arsenal', '/planets', '/regions', '/updates', '/nope'])('%s shows the fan project notice once', (path) => {
+    mockFetch({})
+    renderAt(path)
+    expect(screen.getAllByText(/^Projeto de fã, sem vínculo com a Digital Extremes/)).toHaveLength(1)
+  })
+
   it('/mods saiu do site e leva para a Maestria', () => {
     mockFetch({ '/api/mastery': empty })
     renderAt('/mods')
