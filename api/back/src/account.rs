@@ -132,7 +132,7 @@ pub async fn request_login(
 }
 
 /// HTML do e-mail, com o visual do site. Os textos entram já escapados.
-const LOGIN_HTML: &str = include_str!("../templates/login.html");
+const LOGIN_HTML: &str = include_str!("templates/login.html");
 
 fn escape(text: &str) -> String {
     text.replace('&', "&amp;")

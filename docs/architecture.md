@@ -221,7 +221,7 @@ Each project takes care of its own artifacts. A new service in `api/` must bring
   - **Same answer:** asking for a link answers the same whether the account exists or
     not. The account is created on the first sign-in.
 - `src/mail.rs`: sends the link over SMTP (`lettre`). Tests use `MemoryMailer`.
-  The email's HTML is `templates/login.html`, with the site's look in tables and inline
+  The email's HTML is `src/templates/login.html`, with the site's look in tables and inline
   styles (email clients ignore modern CSS); the texts in both languages are in `account.rs`.
 
 | Method | Route | Description |
