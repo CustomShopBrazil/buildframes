@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api } from '../api'
 import { ProgressPanel } from '../components/Backup'
 import { MASTERY_CATEGORIES } from '../components/labels'
+import { GroupButton } from '../components/GroupButton'
 import { ItemDrawer, MasteryCard } from '../components/MasteryCard'
 import { AsyncView, useAsync } from '../components/ui'
 import { t, tr, useLang } from '../lib/i18n'
@@ -155,23 +156,15 @@ function MasteryBoard({ catalog: { items, nodes } }: { catalog: MasteryCatalog }
               if (!n?.total) return null
               return (
                 <li key={c.id}>
-                  <button
-                    className="group"
-                    aria-pressed={c.id === category}
+                  <GroupButton
+                    label={tr(c.label)}
+                    tally={n}
+                    pressed={c.id === category}
                     onClick={() => {
                       setCategory(c.id)
                       setLimit(PAGE)
                     }}
-                  >
-                    <span>{tr(c.label)}</span>
-                    <span className="num">
-                      {n.mastered}/{n.total}
-                    </span>
-                    <span className="bar" aria-hidden="true">
-                      <i style={{ width: `${(n.mastered / n.total) * 100}%` }} />
-                      <i className="owned" style={{ width: `${((n.owned - n.mastered) / n.total) * 100}%` }} />
-                    </span>
-                  </button>
+                  />
                 </li>
               )
             })}

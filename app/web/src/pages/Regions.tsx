@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 import { api } from '../api'
+import { GroupButton, tallyItems } from '../components/GroupButton'
 import { ItemDrawer, MasteryCard } from '../components/MasteryCard'
 import { categoryLabel } from '../components/labels'
 import { AsyncView, useAsync } from '../components/ui'
@@ -83,25 +84,11 @@ function RegionBoard({ by, catalog: { items, updates } }: { by: By; catalog: Mas
   const left = group.items.filter((i) => p.items[i.unique_name] !== 'mastered')
   const leftXp = left.reduce((n, i) => n + i.mastery_xp, 0)
 
-  const row = (g: Group) => {
-    const mastered = g.items.filter((i) => p.items[i.unique_name] === 'mastered').length
-    return (
-      <li key={g.id}>
-        <button className="group" aria-pressed={g.id === group.id} onClick={() => go(g.id)}>
-          <span>
-            {g.label}
-            {g.hint && <small>{g.hint}</small>}
-          </span>
-          <span className="num">
-            {mastered}/{g.items.length}
-          </span>
-          <span className="bar" aria-hidden="true">
-            <i style={{ width: `${(mastered / g.items.length) * 100}%` }} />
-          </span>
-        </button>
-      </li>
-    )
-  }
+  const row = (g: Group) => (
+    <li key={g.id}>
+      <GroupButton label={g.label} hint={g.hint} tally={tallyItems(g.items, p)} pressed={g.id === group.id} onClick={() => go(g.id)} />
+    </li>
+  )
 
   // endereço antigo da aba Por update
   if (by === 'region' && params.get('by') === 'update') {

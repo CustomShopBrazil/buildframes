@@ -20,6 +20,7 @@
   --debuff: #e37b6f;
   --focus: #9fd8ff;
   --farming: #8db4ff;
+  --owned: #4a9eff;
   --r-common: #b88459;
   --r-uncommon: #c3c9d4;
   --r-rare: #e2bf6a;
@@ -1104,7 +1105,33 @@ button.mod-card:hover {
   display: flex;
 }
 .group .bar i.owned {
-  background: rgba(111, 211, 196, 0.45);
+  background: var(--owned);
+}
+.group-tip {
+  position: fixed;
+  z-index: 60;
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  font-size: 13px;
+  background: var(--bg-2);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.group-tip span::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  background: var(--gold);
+}
+.group-tip .owned::before {
+  background: var(--owned);
+}
+.group-tip small {
+  color: var(--muted);
 }
 .chart-tabs {
   margin-bottom: 20px;
