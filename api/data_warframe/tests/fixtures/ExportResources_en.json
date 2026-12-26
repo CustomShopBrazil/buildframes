@@ -1,0 +1,60 @@
+{
+  "ExportResources": [
+    {
+      "uniqueName": "/Lotus/Types/Items/MiscItems/AlloyPlate",
+      "name": "Alloy Plate",
+      "description": "Carbon steel plates used to reinforce Grineer armor.\r\n\r\nLocation: Venus, Phobos, Ceres, Jupiter, Pluto, and Sedna.",
+      "codexSecret": false,
+      "parentName": "/Lotus/Types/Items/MiscItems/ResourceItem"
+    },
+    {
+      "uniqueName": "/Lotus/Types/Items/MiscItems/Morphic",
+      "name": "Morphics",
+      "description": "An amorphous solid. Possibly Orokin technology.\r\n\r\nLocation: Mercury, Mars, Phobos, Europa, and Pluto",
+      "codexSecret": false,
+      "parentName": "/Lotus/Types/Items/MiscItems/ResourceItem"
+    },
+    {
+      "uniqueName": "/Lotus/Types/Items/MiscItems/OrokinCell",
+      "name": "Orokin Cell",
+      "description": "Ancient energy cell from the Orokin era.\r\n\r\nLocation: Ceres, Saturn, and Deimos",
+      "codexSecret": false,
+      "parentName": "/Lotus/Types/Items/MiscItems/ResourceItem"
+    },
+    {
+      "uniqueName": "/Lotus/Types/Items/MiscItems/Plastids",
+      "name": "Plastids",
+      "description": "A disgusting nanite-infested tissue mass.\r\n\r\nLocation: Phobos, Saturn, Uranus, Pluto, and Eris Mortem",
+      "codexSecret": false,
+      "parentName": "/Lotus/Types/Items/MiscItems/ResourceItem"
+    },
+    {
+      "uniqueName": "/Lotus/Types/Items/MiscItems/Salvage",
+      "name": "Salvage",
+      "description": "High value metals collected from war salvage.\r\n\r\nLocation: Mars, Jupiter, and Sedna",
+      "codexSecret": false,
+      "parentName": "/Lotus/Types/Items/MiscItems/ResourceItem"
+    },
+    {
+      "uniqueName": "/Lotus/Types/Recipes/WarframeRecipes/VOLTChassisComponent",
+      "name": "Volt Chassis",
+      "description": "Chassis component of the Volt Warframe.",
+      "codexSecret": false,
+      "parentName": "/Lotus/Types/Items/MiscItems/WarframeComponentItem"
+    },
+    {
+      "uniqueName": "/Lotus/Types/Recipes/WarframeRecipes/VOLTHelmetComponent",
+      "name": "Volt Neuroptics",
+      "description": "Neuroptics component of the Volt Warframe.",
+      "codexSecret": false,
+      "parentName": "/Lotus/Types/Items/MiscItems/WarframeComponentItem"
+    },
+    {
+      "uniqueName": "/Lotus/Types/Recipes/WarframeRecipes/VOLTSystemsComponent",
+      "name": "Volt Systems",
+      "description": "Systems component of the Volt Warframe.",
+      "codexSecret": false,
+      "parentName": "/Lotus/Types/Items/MiscItems/WarframeComponentItem"
+    }
+  ]
+}

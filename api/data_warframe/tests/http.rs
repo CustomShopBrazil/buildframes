@@ -9,9 +9,12 @@ use axum::{
     http::{Request, StatusCode, header},
 };
 use common::{FakeDe, fixture, pool, syncer};
-use data_warframe::http::{AppState, router};
+use data_warframe::{
+    db,
+    http::{AppState, router},
+};
 use http_body_util::BodyExt;
-use serde_json::Value;
+use serde_json::{Value, json};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use tower::ServiceExt;
 
@@ -188,4 +191,83 @@ async fn lista_e_busca_warframes_e_armas(_: PgPoolOptions, opts: PgConnectOption
 
     let (status, _) = get(&app, "/items/Lotus/Nao/Existe").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = false)]
+async fn mastery_lists_the_parts_of_each_item(_: PgPoolOptions, opts: PgConnectOptions) {
+    let pool = pool(opts).await;
+    let de = FakeDe::start().await;
+    de.publish_all("en", "h1", 1).await;
+    de.publish_all("pt", "h1", 1).await;
+    let s = Arc::new(syncer(&pool, &de.url(), &de.url(), &["en", "pt"]));
+    s.sync().await.unwrap();
+    let app = router(AppState {
+        pool: pool.clone(),
+        syncer: s,
+        admin_token: None,
+    });
+    let (status, body) = get(&app, "/mastery?locale=pt").await;
+    assert_eq!(status, StatusCode::OK);
+    let parts = |body: &Value, name: &str| {
+        let items = body["items"].as_array().unwrap();
+        items.iter().find(|i| i["name_en"] == name).unwrap()["parts"].clone()
+    };
+    let volt = parts(&body, "Volt");
+    assert_eq!(volt.as_array().unwrap().len(), 4);
+    // the blueprint comes first and has no name of its own
+    assert_eq!(volt[0]["name_en"], Value::Null);
+    assert_eq!(volt[1]["name_en"], "Volt Chassis");
+    assert_eq!(volt[1]["name"], "Volt: Chassi");
+    assert_eq!(volt[1]["count"], 1);
+    assert_eq!(parts(&body, "Skana"), json!([]), "only resources");
+
+    // recipes not synced yet: unknown, instead of "no parts"
+    sqlx::query("DELETE FROM item_parts")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (_, body) = get(&app, "/mastery").await;
+    assert_eq!(parts(&body, "Volt"), Value::Null);
+}
+
+#[sqlx::test(migrations = false)]
+async fn vaulted_items_have_a_part_that_no_longer_drops(_: PgPoolOptions, opts: PgConnectOptions) {
+    let (_, _de) = app(opts.clone(), None).await;
+    let pool = pool(opts).await;
+    sqlx::query(
+        "INSERT INTO items (unique_name, kind, category, name, mastery_req, buildable, codex_secret, stats, abilities, raw, mastery_xp)
+         SELECT '/' || n, 'weapon', 'primary', n, 0, true, false, '{}', '[]', '{}', 3000
+         FROM unnest(ARRAY['Gone', 'Gone Prime', 'Here Prime', 'Mixed Prime']) n",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let drop = async |section: &str, source: &str, item: &str| {
+        sqlx::query("INSERT INTO drops (section, source, item, item_key, chance) VALUES ($1, $2, $3, lower($3), 10)")
+            .bind(section)
+            .bind(source)
+            .bind(item)
+            .execute(&pool)
+            .await
+            .unwrap();
+    };
+    // Lith A1 still drops in a mission; Lith B1 is vaulted
+    drop("missionRewards", "Earth/E Prime", "Lith A1 Relic").await;
+    drop("relicRewards", "Lith B1 Relic", "Gone Prime Barrel").await;
+    drop("relicRewards", "Lith B1 Relic", "Here Prime Barrel").await;
+    drop("relicRewards", "Lith A1 Relic", "Here Prime Barrel").await;
+    drop("relicRewards", "Lith A1 Relic", "Mixed Prime Barrel").await;
+    drop("relicRewards", "Lith B1 Relic", "Mixed Prime Stock").await;
+    let vaulted = async || -> Vec<String> {
+        db::rebuild_vaulted(&pool).await.unwrap();
+        sqlx::query_scalar("SELECT name FROM items WHERE vaulted ORDER BY name")
+            .fetch_all(&pool)
+            .await
+            .unwrap()
+    };
+    assert_eq!(vaulted().await, ["Gone Prime", "Mixed Prime"]);
+
+    // the relic came back
+    drop("missionRewards", "Earth/E Prime", "Lith B1 Relic").await;
+    assert!(vaulted().await.is_empty());
 }

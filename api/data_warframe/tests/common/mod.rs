@@ -24,6 +24,9 @@ pub fn export_fixture(export: &str, locale: &str) -> Value {
         ("ExportWarframes", "pt") => include_str!("../fixtures/ExportWarframes_pt.json"),
         ("ExportWeapons", "en") => include_str!("../fixtures/ExportWeapons_en.json"),
         ("ExportWeapons", "pt") => include_str!("../fixtures/ExportWeapons_pt.json"),
+        ("ExportRecipes", _) => include_str!("../fixtures/ExportRecipes_en.json"),
+        ("ExportResources", "en") => include_str!("../fixtures/ExportResources_en.json"),
+        ("ExportResources", "pt") => include_str!("../fixtures/ExportResources_pt.json"),
         ("ExportManifest", _) => include_str!("../fixtures/ExportManifest.json"),
         _ => panic!("sem fixture para {export}_{locale}"),
     };
@@ -68,7 +71,17 @@ impl FakeDe {
     /// com as fixtures reais. Cada um deve ser baixado `downloads` vezes.
     pub async fn publish_all(&self, locale: &str, hash: &str, downloads: u64) {
         let mut index = String::new();
-        for export in ["ExportUpgrades", "ExportWarframes", "ExportWeapons"] {
+        let mut exports = vec![
+            "ExportUpgrades",
+            "ExportWarframes",
+            "ExportWeapons",
+            "ExportResources",
+        ];
+        if locale == "en" {
+            // same content in every language: only this one is read
+            exports.push("ExportRecipes");
+        }
+        for export in exports {
             let file = format!("{export}_{locale}.json");
             index.push_str(&format!("{file}!00_{hash}\r\n"));
             self.file(&file, hash, &export_fixture(export, locale), downloads)

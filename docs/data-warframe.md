@@ -6,11 +6,12 @@ and store everything in Postgres. The other services (such as `api/back`) read t
 **through its HTTP API**, never straight from the database.
 
 Today it syncs, in English and Portuguese, the **mods** (`ExportUpgrades`), the
-**warframes** (`ExportWarframes`), the **weapons** (`ExportWeapons`) and the
-**companions** (`ExportSentinels`), plus the **images** (`ExportManifest`) and the
-official **drop table** (where each item, part or mod drops). The **official WARFRAME
-Wiki** fills in what DE does not publish: how to get the items that are not in the drop
-table, the update each item came out in and the star chart missions.
+**warframes** (`ExportWarframes`), the **weapons** (`ExportWeapons`) and the **companions**
+(`ExportSentinels`), plus the **parts** that build each item (`ExportRecipes` and
+`ExportResources`), the **images** (`ExportManifest`) and the official **drop table**
+(where each item, part or mod drops). The **official WARFRAME Wiki** fills in what DE does
+not publish: how to get the items that are not in the drop table, the update each item came
+out in and the star chart missions.
 
 ## Sources (official)
 
@@ -123,6 +124,18 @@ on the wiki by their English name. The page of warframes and companions keeps th
   `wiki_fetched` (how many were read again). Without the drop table, these pages are not
   queried, because every item would look like it has no drop.
 
+**Parts:** `src/parse/parts.rs` reads the recipe of each item and writes its blueprint and
+components to `item_parts`, and their names to `part_names`.
+- **Resources are left out** (Orokin Cell, Forma, Fieldron...). DE has no field that tells
+  them apart, so the parser goes by the path.
+- **Items built only from resources** (Skana, Carrier) or with no recipe (Lex) have no parts.
+- **Weapons used as parts** count too: Akbronco takes two Broncos.
+- **Two recipes for one item** (Brakk, Detron): the one with more components wins.
+- `ExportRecipes` is the same in every language, so only the English one is read.
+
+**Vaulted items:** `items.vaulted` is true when some part only comes from relics that no
+longer drop in any mission. It is recalculated from the drop table on every sync.
+
 **Regions:** `src/regions.rs` says where each item that gives mastery comes from and writes
 it to `item_regions`. An item can have several. The rules, in order:
 1. **Drop table:** the section (`tauRewards` → `tau`) or the start of the source
@@ -217,7 +230,7 @@ Port `DATA_WF_PORT` (default 8081).
 | GET | `/items`, `/items/{unique_name}` | Warframes, weapons and companions (see below) |
 | GET | `/drops?for={unique_name}` | Where a warframe, weapon (with its parts) or mod drops |
 | GET | `/drops?name={name}` | Where something drops, by its English name in the table, such as a relic (`Axi A1 Relic`) |
-| GET | `/mastery?locale=` | Everything that gives mastery: `items` (with `mastery_xp`, `update` and `regions`), the star chart missions (`nodes`) and the game updates (`updates`, newest first) |
+| GET | `/mastery?locale=` | Everything that gives mastery: `items` (with `mastery_xp`, `update`, `regions`, `parts` and `vaulted`), the star chart missions (`nodes`) and the game updates (`updates`, newest first) |
 | GET | `/sync/status` | Last run, last successful run and current hash of each export |
 | POST | `/sync` | Syncs now and returns the report. Answers `409` if one is already running. Requires `Authorization: Bearer <DATA_WF_ADMIN_TOKEN>` when the token is set. |
 
@@ -343,6 +356,8 @@ created when the service starts.
 | `mod_sets` | Mod sets (e.g. Vigilante), with the effect per number of pieces |
 | `items` | Normalized warframes, weapons and companions (English), with `stats`, `abilities` and `raw` |
 | `item_translations` | Name, description, passive and abilities per language |
+| `item_parts` | Blueprint and components of each item, with the count |
+| `part_names` | Component names per language |
 | `images` | Official image URL per `uniqueName` (from `ExportManifest`, ~20 thousand) |
 | `drops` | Official drop table: section, source, rotation/refinement, item (English) and chances |
 | `wiki_acquisition` | Acquisition text from the wiki for items with no drop: title, URL, revision read and paragraphs |

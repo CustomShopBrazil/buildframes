@@ -2,4 +2,5 @@
 pub mod drops;
 pub mod items;
 pub mod mods;
+pub mod parts;
 pub mod stats;

@@ -170,7 +170,7 @@ pub struct Item {
 }
 
 /// Limpa tags da DE no nome (`<ARCHWING> Amesha` → `Amesha`).
-fn clean_name(name: &str) -> String {
+pub(crate) fn clean_name(name: &str) -> String {
     let mut out = name.to_string();
     while let (Some(a), Some(b)) = (out.find('<'), out.find('>')) {
         if b < a {

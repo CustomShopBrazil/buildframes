@@ -211,7 +211,9 @@ async fn sincroniza_warframes_armas_e_imagens(_: PgPoolOptions, opts: PgConnectO
     assert_eq!(report.summary.warframes, 2);
     assert_eq!(report.summary.weapons, 5);
     assert_eq!(report.summary.images, 8);
-    assert_eq!(report.changed.len(), 7); // 3 exports x 2 idiomas + manifest
+    assert_eq!(report.changed.len(), 10); // 4 exports x 2 languages + recipes + manifest
+    // Volt: blueprint + 3 components; Aklex: blueprint + Lex; Skana needs only resources
+    assert_eq!(report.summary.item_parts, 6);
 
     let buildable = count(&pool, "SELECT count(*) FROM items WHERE buildable").await;
     assert_eq!(buildable, 6, "a peça de kitgun não é montável");
