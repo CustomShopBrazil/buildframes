@@ -3,7 +3,7 @@ import { NavLink, useLocation } from 'react-router'
 import { t } from '../lib/i18n'
 
 /** Páginas de dentro da Maestria. */
-const MASTERY_PATHS = ['/mastery', '/arsenal', '/planets', '/regions']
+const MASTERY_PATHS = ['/mastery', '/arsenal', '/planets']
 
 /** Menu do topo. "Maestria" abre a explicação; a seta (ou o mouse em cima) mostra o submenu. */
 export function Nav() {
@@ -60,12 +60,10 @@ export function Nav() {
             <NavLink to="/planets" onClick={close}>
               {t('Planetas', 'Planets')}
             </NavLink>
-            <NavLink to="/regions" onClick={close}>
-              {t('Regiões', 'Regions')}
-            </NavLink>
           </div>
         )}
       </div>
+      <NavLink to="/regions">{t('Por região', 'By region')}</NavLink>
       <NavLink to="/updates">{t('Por update', 'By update')}</NavLink>
     </nav>
   )

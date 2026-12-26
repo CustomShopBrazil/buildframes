@@ -1637,7 +1637,13 @@ button.mod-card:hover {
   text-align: center;
 }
 .demo-grid .thumb {
-  aspect-ratio: 4 / 3;
+  aspect-ratio: auto;
+  height: 112px;
+}
+.demo-grid .thumb img {
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
 }
 .demo-grid .wiki-link {
   display: none;
@@ -1774,7 +1780,7 @@ button.mod-card:hover {
 /* espaço da demonstração, que só aparece quando os dados chegam */
 @media (min-width: 901px) {
   .hero {
-    min-height: 660px;
+    min-height: 806px;
   }
 }
 @media (max-width: 480px) {
@@ -1784,13 +1790,26 @@ button.mod-card:hover {
 }
 
 /* o link "Sobre" dá lugar aos botões do topo */
-@media (max-width: 1000px) {
+@media (max-width: 1060px) {
   .topbar .source {
     display: none;
   }
 }
 /* o menu não cabe ao lado do logo em telas estreitas */
-@media (max-width: 860px) {
+@media (max-width: 1120px) {
+  /* os três itens do menu cabem numa linha só */
+  .topbar .nav {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  .topbar .nav a {
+    padding-inline: 8px;
+    font-size: 14px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 940px) {
   .topbar {
     flex-wrap: wrap;
     height: auto;
@@ -1798,7 +1817,6 @@ button.mod-card:hover {
   }
   .topbar .nav {
     order: 1;
-    flex-wrap: wrap;
     width: 100%;
   }
 }

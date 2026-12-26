@@ -34,6 +34,32 @@ export const planetLabel = (id: string) => {
   return label ? tr(label) : id
 }
 
+const zero = (names: string): Text => [`Sem XP de maestria: ${names}.`, `No mastery XP: ${names}.`]
+
+/**
+ * Missões que existem no planeta e não dão XP, para ninguém achar que faltam na lista.
+ * O serviço só guarda as que dão (`MasteryExp` maior que zero em `Module:Missions/data`, na wiki).
+ */
+const NO_XP: Record<string, Text> = {
+  Earth: zero('Coba, Tikal (Dark Sectors)'),
+  Venus: zero('Malva, Romula (Dark Sectors)'),
+  Mercury: zero('Apollodorus, Terminus'),
+  Mars: zero('Kadesh, Wahiba (Dark Sectors)'),
+  Phobos: zero('Memphis, Zeugma (Dark Sectors)'),
+  Deimos: ['Sem XP de maestria: todas as missões de Deimos. Só a Junção conta.', 'No mastery XP: every Deimos mission. Only the Junction counts.'],
+  Ceres: zero('Gabii, Seimeni (Dark Sectors)'),
+  Jupiter: zero('Cameria, Sinai (Dark Sectors)'),
+  Europa: zero('Cholistan, Larzac (Dark Sectors)'),
+  Saturn: zero('Caracol, Piscinas (Dark Sectors)'),
+  Uranus: zero('Assur, Ur (Dark Sectors), Brutus'),
+  Neptune: zero('Kelashin, Yursa (Dark Sectors)'),
+  Pluto: zero('Hieracon, Sechura (Dark Sectors)'),
+  Eris: zero('Akkad, Zabala (Dark Sectors)'),
+  Sedna: zero('Amarna, Sangeru (Dark Sectors)'),
+  Fornax: ['Sem XP de maestria: as rotas de volta destas missões.', 'No mastery XP: the return routes of these missions.'],
+}
+export const noXpNotice = (planet: string) => (NO_XP[planet] ? tr(NO_XP[planet]) : null)
+
 /** Tipos com tradução; os outros ficam com o nome em inglês da wiki. */
 const MISSION_LABEL: Record<string, Text> = {
   'Solar Rail Junction': ['Junção', 'Junction'],

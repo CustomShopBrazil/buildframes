@@ -42,25 +42,30 @@ describe('Página do item', () => {
 describe('Navegação', () => {
   const empty = { updates: [], items: [], nodes: [] }
 
-  it('Maestria tem Arsenal, Planetas e Regiões no submenu, e Por update fica ao lado', () => {
+  it('Maestria tem Arsenal e Planetas no submenu, e Por região e Por update ficam ao lado', () => {
     mockFetch({ '/api/mastery': empty })
     renderAt('/mastery')
     const nav = within(screen.getByRole('navigation', { name: 'Principal' }))
-    expect(nav.getAllByRole('link').map((a) => a.textContent)).toEqual(['Maestria', 'Por update'])
+    expect(nav.getAllByRole('link').map((a) => a.textContent)).toEqual(['Maestria', 'Por região', 'Por update'])
 
     const toggle = nav.getByRole('button', { name: 'Submenu de Maestria' })
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(nav.getAllByRole('link').map((a) => a.textContent)).toEqual(['Maestria', 'Arsenal', 'Planetas', 'Regiões', 'Por update'])
+    expect(nav.getAllByRole('link').map((a) => a.textContent)).toEqual(['Maestria', 'Arsenal', 'Planetas', 'Por região', 'Por update'])
     fireEvent.click(nav.getByRole('link', { name: 'Planetas' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Planetas e Steel Path' })).toBeInTheDocument()
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(nav.getByRole('link', { name: 'Maestria' })).toHaveClass('active')
 
     fireEvent.click(toggle)
-    fireEvent.keyDown(nav.getByRole('link', { name: 'Regiões' }), { key: 'Escape' })
-    expect(nav.queryByRole('link', { name: 'Regiões' })).not.toBeInTheDocument()
+    fireEvent.keyDown(nav.getByRole('link', { name: 'Arsenal' }), { key: 'Escape' })
+    expect(nav.queryByRole('link', { name: 'Arsenal' })).not.toBeInTheDocument()
     expect(toggle).toHaveFocus()
+
+    fireEvent.click(nav.getByRole('link', { name: 'Por região' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Maestria por região' })).toBeInTheDocument()
+    expect(nav.getByRole('link', { name: 'Por região' })).toHaveClass('active')
+    expect(nav.getByRole('link', { name: 'Maestria' })).not.toHaveClass('active')
 
     fireEvent.click(nav.getByRole('link', { name: 'Por update' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Maestria por update' })).toBeInTheDocument()
@@ -96,7 +101,7 @@ describe('Como ganhar maestria', () => {
     expect(place('Arsenal').getByText('Necramechs').closest('li')).toHaveTextContent('8.000 XP')
     expect(place('Planetas').getByText('Junções').closest('li')).toHaveTextContent('1.000 XP')
     expect(place('Planetas').getByText('1 de 2 missões · 2 de 90 ranks de Intrínsecos')).toBeInTheDocument()
-    expect(place('Regiões').getByRole('link')).toHaveAttribute('href', '/regions')
+    expect(place('Por região').getByRole('link')).toHaveAttribute('href', '/regions')
     expect(screen.getByRole('link', { name: 'Mastery Rank' })).toHaveAttribute('href', 'https://wiki.warframe.com/w/Mastery_Rank')
     localStorage.clear()
     progress.reload()

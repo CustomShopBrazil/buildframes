@@ -112,11 +112,11 @@ Each project takes care of its own artifacts. A new service in `api/` must bring
   | `/mastery` | How to earn mastery, summarized from the wiki, and where to mark each thing |
   | `/arsenal` | Arsenal: what the player owns and has mastered, the XP and matching MR, and where each item drops |
   | `/planets` | Planets: missions and Junctions by planet, on the normal star chart and on the Steel Path (`?v=steel`), and Intrinsics (`?v=intrinsics`) |
-  | `/regions` | Regions: everything that gives mastery in each region (`?g=tau`) |
+  | `/regions` | By region: everything that gives mastery in each region (`?g=tau`) |
   | `/updates` | By update: everything that gives mastery in each update (`?g=38`) |
   | `/item?u=<uniqueName>` | Item: image, base stats, where to get it, damage by type or abilities, and the wiki link |
 
-- **Menu:** Mastery (with Arsenal, Planets and Regions in its submenu) and By update, in
+- **Menu:** Mastery (with Arsenal and Planets in its submenu), By region and By update, in
   `src/components/Nav.tsx`. `/mods` left the site and redirects to `/mastery`; the back's
   `/api/mods` and `/api/arsenal` routes are still there. Mods that players had already
   marked stay in their saved progress.
@@ -131,6 +131,9 @@ Each project takes care of its own artifacts. A new service in `api/` must bring
     the refinements of each relic. It also warns when a relic is vaulted and shows where
     it drops. For items that are not in the table, it shows the acquisition text from the
     official wiki, with credit and the CC BY-NC-SA 3.0 license.
+- **Missions without XP:** each planet panel has a short notice naming the missions that
+  give no mastery XP, from `NO_XP` in `src/lib/starChart.ts`. It is kept by hand, because
+  the service only stores the missions that give XP.
 - **Regions and updates:** `src/lib/regions.ts` has the names and order of the regions;
   the ids come from `api/data_warframe/src/regions.rs`. A region that is new in the
   service shows up by its id until it gets a name here.

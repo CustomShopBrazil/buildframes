@@ -10,7 +10,7 @@ import {
   INTRINSIC_MAX,
   INTRINSIC_XP,
   groupByPlanet,
-  missionLabel,
+  missionLabel, noXpNotice,
   planetLabel,
   tallyIntrinsics,
   tallyNodes,
@@ -150,6 +150,7 @@ function PlanetPanel({ planet, mode, done, pending }: { planet: Planet; mode: Ch
       planet.nodes.map((x) => x.id),
       on,
     )
+  const noXp = noXpNotice(planet.id)
   const chart = mode === 'steel' ? 'Steel Path' : t('mapa normal', 'normal star chart')
   return (
     <section className="panel planet" aria-label={label}>
@@ -188,6 +189,7 @@ function PlanetPanel({ planet, mode, done, pending }: { planet: Planet; mode: Ch
           </li>
         ))}
       </ul>
+      {noXp && <p className="note">{noXp}</p>}
     </section>
   )
 }
