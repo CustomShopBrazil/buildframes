@@ -137,3 +137,35 @@ describe('progresso no navegador', () => {
     expect([p.nodes, p.steel, p.intrinsics]).toEqual([{ A: true }, {}, { tactical: 10 }])
   })
 })
+
+describe('pets that come with a warframe', () => {
+  const BRYSKO = '/Lotus/Powersuits/Brysko/Brysko'
+  const LAIKA = '/Lotus/Powersuits/Brysko/Hound/BryskoHoundSuit'
+  beforeEach(() => progress.reset())
+
+  it('are owned and lost together with it, but mastered on their own', () => {
+    progress.setItem(BRYSKO, 'mastered')
+    expect(progress.get().items).toEqual({ [BRYSKO]: 'mastered', [LAIKA]: 'owned' })
+    progress.setItem(BRYSKO, null)
+    expect(progress.get().items).toEqual({})
+
+    progress.setItem(LAIKA, 'mastered')
+    progress.setItem(BRYSKO, 'owned')
+    progress.setItem(BRYSKO, null)
+    expect(progress.get().items).toEqual({ [LAIKA]: 'mastered' })
+  })
+
+  it('are owned when the last part of the warframe is checked', () => {
+    progress.setPart(BRYSKO, '/a', true, ['/a', '/b'])
+    expect(progress.get().items).toEqual({})
+    progress.setPart(BRYSKO, '/b', true, ['/a', '/b'])
+    expect(progress.get().items).toEqual({ [BRYSKO]: 'owned', [LAIKA]: 'owned' })
+  })
+
+  it('keep what the player chose when the warframe only changes status', () => {
+    progress.setItem(BRYSKO, 'owned')
+    progress.setItem(LAIKA, null)
+    progress.setItem(BRYSKO, 'mastered')
+    expect(progress.get().items).toEqual({ [BRYSKO]: 'mastered' })
+  })
+})

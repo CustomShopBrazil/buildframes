@@ -122,7 +122,8 @@ Each project takes care of its own artifacts. A new service in `api/` must bring
   marked stay in their saved progress.
 - **Mastery:** designed for people coming back to the game.
   - **Marking:** each item has the "Owned" and "Mastered" buttons. The filters show what
-    is left.
+    is left. Venari and Laika come with their warframes, so owning Khora or Brysko marks
+    them as owned too. Mastering is separate, since each one ranks up on its own.
   - **Progress bars:** in Arsenal, By region and By update, gold is what is mastered and
     blue is what is owned but not mastered. The number counts only mastered items, and
     hovering a row shows both counts (`src/components/GroupButton.tsx`).

@@ -30,6 +30,22 @@ export const LEGACY_STORAGE_KEY = 'buildsframe:progress:v1'
 
 const empty = (): Progress => ({ version: 1, mr: null, items: {}, parts: {}, mods: {}, nodes: {}, steel: {}, intrinsics: {}, updated_at: null })
 
+/** Warframe → the companion that comes with it, which ranks up and gives mastery on its own. */
+const BUNDLED_PETS: Record<string, string> = {
+  '/Lotus/Powersuits/Khora/Khora': '/Lotus/Powersuits/Khora/Kavat/KhoraKavatPowerSuit', // Venari
+  '/Lotus/Powersuits/Khora/KhoraPrime': '/Lotus/Powersuits/Khora/Kavat/KhoraPrimeKavatPowerSuit', // Venari Prime
+  '/Lotus/Powersuits/Brysko/Brysko': '/Lotus/Powersuits/Brysko/Hound/BryskoHoundSuit', // Laika
+}
+
+/** Getting or losing the warframe does the same to its pet. A mastered pet stays mastered. */
+function syncPet(items: Record<string, ItemStatus>, warframe: string, had: boolean) {
+  const pet = BUNDLED_PETS[warframe]
+  const has = items[warframe] !== undefined
+  if (!pet || has === had || items[pet] === 'mastered') return
+  if (has) items[pet] = 'owned'
+  else delete items[pet]
+}
+
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /** Backups antigos não têm os campos do mapa: ausente = vazio. */
@@ -149,6 +165,7 @@ export const progress = {
     else delete items[uniqueName]
     // owned means every part, and not owned starts over
     delete parts[uniqueName]
+    syncPet(items, uniqueName, current.items[uniqueName] !== undefined)
     write({ ...current, items, parts })
   },
   /** Checks one part. With `all` the item becomes owned; without one of them it no longer is. */
@@ -162,6 +179,7 @@ export const progress = {
     delete parts[uniqueName]
     if (mine.length === all.length) items[uniqueName] = 'owned'
     else if (mine.length > 0) parts[uniqueName] = mine
+    syncPet(items, uniqueName, current.items[uniqueName] !== undefined)
     write({ ...current, items, parts })
   },
   setMod(uniqueName: string, owned: boolean) {
