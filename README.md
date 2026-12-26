@@ -7,6 +7,8 @@ get each item, using DE's official data.
 - **Arsenal:** everything in the game that gives mastery: warframes, weapons,
   companions, Archwing, Necramechs and modular parts. Players mark what they own and
   what they have mastered, and see what is left, the mastery XP and the matching MR.
+- **Parts:** each item has a checklist of its blueprint and components. With some of them
+  the item shows as Farming; with all of them, as Owned.
 - **Planets and Steel Path:** the missions and Junctions that give mastery, by planet,
   on the normal star chart and on the Steel Path, plus Intrinsics.
 - **Regions and updates:** everything that gives mastery in each region (Tau,

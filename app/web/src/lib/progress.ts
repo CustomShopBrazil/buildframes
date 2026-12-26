@@ -12,6 +12,8 @@ export type Progress = {
   mr: number | null
   /** uniqueName → status. Ausente = não tem. */
   items: Record<string, ItemStatus>
+  /** Item → parts the player already has. Only for unfinished items: owned means all of them. */
+  parts: Record<string, string[]>
   /** uniqueName dos mods que o jogador tem. */
   mods: Record<string, true>
   /** Missões completas no mapa normal e no Steel Path (id do nó). */
@@ -26,7 +28,7 @@ export const STORAGE_KEY = 'tennospath:progress:v1'
 /** Chave de quando o site se chamava BuildsFrame: migrada na primeira leitura. */
 export const LEGACY_STORAGE_KEY = 'buildsframe:progress:v1'
 
-const empty = (): Progress => ({ version: 1, mr: null, items: {}, mods: {}, nodes: {}, steel: {}, intrinsics: {}, updated_at: null })
+const empty = (): Progress => ({ version: 1, mr: null, items: {}, parts: {}, mods: {}, nodes: {}, steel: {}, intrinsics: {}, updated_at: null })
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
@@ -34,6 +36,16 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 function parseSet(v: unknown): Record<string, true> {
   const entries = isObject(v) ? Object.entries(v).filter(([, on]) => on === true) : []
   return Object.fromEntries(entries.map(([k]) => [k, true as const]))
+}
+
+function parseParts(v: unknown, items: Record<string, ItemStatus>): Record<string, string[]> {
+  const out: Record<string, string[]> = {}
+  for (const [item, list] of isObject(v) ? Object.entries(v) : []) {
+    if (!item.startsWith('/') || items[item] || !Array.isArray(list)) continue
+    const parts = [...new Set(list.filter((x): x is string => typeof x === 'string' && x.startsWith('/')))]
+    if (parts.length > 0) out[item] = parts
+  }
+  return out
 }
 
 function parseRanks(v: unknown): Record<string, number> {
@@ -57,6 +69,7 @@ export function parseProgress(value: unknown): Progress {
     version: 1,
     mr,
     items,
+    parts: parseParts(value.parts, items),
     mods,
     nodes: parseSet(value.nodes),
     steel: parseSet(value.steel),
@@ -119,7 +132,7 @@ function subscribe(listener: () => void) {
 
 /** Já marcou alguma coisa (ou informou o MR). */
 export const hasProgress = (p: Progress) =>
-  p.mr !== null || [p.items, p.mods, p.nodes, p.steel, p.intrinsics].some((marks) => Object.keys(marks).length > 0)
+  p.mr !== null || [p.items, p.parts, p.mods, p.nodes, p.steel, p.intrinsics].some((marks) => Object.keys(marks).length > 0)
 
 export function useProgress(): Progress {
   return useSyncExternalStore(subscribe, () => current)
@@ -131,9 +144,25 @@ export const progress = {
   /** `null` = não tem. Mestrado implica ter. */
   setItem(uniqueName: string, status: ItemStatus | null) {
     const items = { ...current.items }
+    const parts = { ...current.parts }
     if (status) items[uniqueName] = status
     else delete items[uniqueName]
-    write({ ...current, items })
+    // owned means every part, and not owned starts over
+    delete parts[uniqueName]
+    write({ ...current, items, parts })
+  },
+  /** Checks one part. With `all` the item becomes owned; without one of them it no longer is. */
+  setPart(uniqueName: string, part: string, has: boolean, all: string[]) {
+    if (current.items[uniqueName] === 'mastered') return
+    const before = current.items[uniqueName] ? all : (current.parts[uniqueName] ?? [])
+    const mine = all.filter((x) => (x === part ? has : before.includes(x)))
+    const items = { ...current.items }
+    const parts = { ...current.parts }
+    delete items[uniqueName]
+    delete parts[uniqueName]
+    if (mine.length === all.length) items[uniqueName] = 'owned'
+    else if (mine.length > 0) parts[uniqueName] = mine
+    write({ ...current, items, parts })
   },
   setMod(uniqueName: string, owned: boolean) {
     const mods = { ...current.mods }

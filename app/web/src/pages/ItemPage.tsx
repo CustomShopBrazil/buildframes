@@ -11,7 +11,6 @@ import { t, useLang } from '../lib/i18n'
 import { displayName } from '../lib/names'
 import { baseStats, cleanText, damageBreakdown, formatStat } from '../lib/stats'
 import { itemXp } from '../lib/mastery'
-import { useProgress } from '../lib/progress'
 import type { Item } from '../types'
 
 export default function ItemPage() {
@@ -52,7 +51,9 @@ export default function ItemPage() {
 
 function ItemHero({ item }: { item: Item }) {
   const cls = item.stats.weapon_class as string | undefined
-  const p = useProgress()
+  // the parts only come with the mastery list; without it, Owned works as for an item with none
+  const { data } = useAsync(() => api.mastery(), [])
+  const parts = data?.items.find((i) => i.unique_name === item.unique_name)?.parts
   const maxRank = typeof item.stats.max_rank === 'number' ? item.stats.max_rank : 30
   return (
     <section className="panel item-info">
@@ -67,7 +68,7 @@ function ItemHero({ item }: { item: Item }) {
         {item.stats.disposition ? <span className="chip">{t('Disposição de riven:', 'Riven disposition:')} {String(item.stats.disposition)}</span> : null}
       </div>
       {item.description && <p className="muted">{cleanText(item.description)}</p>}
-      <StatusButtons uniqueName={item.unique_name} status={p.items[item.unique_name]} name={displayName(item)} />
+      <StatusButtons item={{ ...item, parts }} />
       <WikiLink name={item.name_en} label={t('Ver na wiki oficial', 'View on the official wiki')} className="btn" />
     </section>
   )

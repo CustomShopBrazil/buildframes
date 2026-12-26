@@ -21,20 +21,24 @@ export function Modal({ title, alert = false, onClose, children }: Props) {
   }, [])
 
   const onKeyDown = (e: KeyboardEvent) => {
+    // events bubble through the portal: whatever opened the dialog must not react to them
+    e.stopPropagation()
     if (e.key === 'Escape') {
-      e.stopPropagation()
       onClose()
     } else if (e.key === 'Tab') {
       e.preventDefault()
-      const buttons = [...(box.current?.querySelectorAll('button') ?? [])]
-      const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
-      const next = e.shiftKey ? (at <= 0 ? buttons.length - 1 : at - 1) : (at + 1) % buttons.length
-      buttons[next]?.focus()
+      const controls = [...(box.current?.querySelectorAll<HTMLElement>('button:enabled, input:enabled:not([hidden])') ?? [])]
+      const at = controls.indexOf(document.activeElement as HTMLElement)
+      const next = e.shiftKey ? (at <= 0 ? controls.length - 1 : at - 1) : (at + 1) % controls.length
+      controls[next]?.focus()
     }
   }
 
   return createPortal(
-    <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()} onKeyDown={onKeyDown}>
+    <div className="modal-backdrop" onClick={(e) => {
+        e.stopPropagation()
+        if (e.target === e.currentTarget) onClose()
+      }} onKeyDown={onKeyDown}>
       <div
         ref={box}
         className="modal panel"

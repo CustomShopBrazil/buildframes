@@ -37,6 +37,19 @@ export type MasteryItem = Omit<ArsenalItem, 'category'> & {
   update: string | null
   /** Ver `lib/regions.ts`. */
   regions: string[]
+  /** Some part only comes from relics that no longer drop. */
+  vaulted?: boolean
+  /** Empty = not built from parts. Missing = the service has not synced the recipes yet. */
+  parts?: ItemPart[] | null
+}
+
+/** Blueprint or component of an item. */
+export type ItemPart = {
+  id: string
+  /** `null` = the item's own blueprint. */
+  name: string | null
+  name_en: string | null
+  count: number
 }
 
 export type GameUpdate = { id: string; name: string; number: string; released: string }

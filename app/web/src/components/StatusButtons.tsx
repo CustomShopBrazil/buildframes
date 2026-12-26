@@ -1,20 +1,36 @@
+import { useState } from 'react'
 import { t } from '../lib/i18n'
-import { progress, type ItemStatus } from '../lib/progress'
+import { displayName } from '../lib/names'
+import { countParts, isFarming, type WithParts } from '../lib/parts'
+import { progress, useProgress } from '../lib/progress'
+import { PartsDialog } from './PartsDialog'
 
-/** "Tenho" e "Mestrado" de um item. Mestrado implica ter. */
-export function StatusButtons({ uniqueName, status, name }: { uniqueName: string; status: ItemStatus | undefined; name: string }) {
+/**
+ * "Tenho" e "Mestrado" de um item. Mestrado implica ter.
+ * An item built from parts asks which ones the player has; with only some, it shows as Farming.
+ */
+export function StatusButtons({ item }: { item: WithParts }) {
+  const [asking, setAsking] = useState(false)
+  const p = useProgress()
+  const id = item.unique_name
+  const status = p.items[id]
+  const farming = isFarming(p, item)
+  const { done, total } = countParts(p, item)
+  const name = displayName(item)
   return (
     <div className="status-buttons">
       <button
-        className="status owned"
+        className={farming ? 'status owned farming' : 'status owned'}
         aria-pressed={status !== undefined}
-        aria-label={`${t('Tenho', 'Owned:')} ${name}`}
+        aria-haspopup={!status && total > 0 ? 'dialog' : undefined}
+        aria-label={farming ? t(`Farmando ${name}: ${done} de ${total} partes`, `Farming ${name}: ${done} of ${total} parts`) : `${t('Tenho', 'Owned:')} ${name}`}
         onClick={(e) => {
           e.stopPropagation()
-          progress.setItem(uniqueName, status ? null : 'owned')
+          if (!status && total > 0) setAsking(true)
+          else progress.setItem(id, status ? null : 'owned')
         }}
       >
-        {t('Tenho', 'Owned')}
+        {farming ? t('Farmando', 'Farming') : t('Tenho', 'Owned')}
       </button>
       <button
         className="status mastered"
@@ -22,11 +38,12 @@ export function StatusButtons({ uniqueName, status, name }: { uniqueName: string
         aria-label={`${t('Mestrei', 'Mastered:')} ${name}`}
         onClick={(e) => {
           e.stopPropagation()
-          progress.setItem(uniqueName, status === 'mastered' ? 'owned' : 'mastered')
+          progress.setItem(id, status === 'mastered' ? 'owned' : 'mastered')
         }}
       >
         {t('Mestrado', 'Mastered')}
       </button>
+      {asking && <PartsDialog item={item} onClose={() => setAsking(false)} />}
     </div>
   )
 }
