@@ -50,6 +50,25 @@ describe('Regiões', () => {
     expect(screen.getByRole('button', { name: /^futuro/ })).toBeInTheDocument()
   })
 
+  it('shows owned items in blue and explains the bar on hover', async () => {
+    progress.setItem('/Lotus/Brysko', 'owned')
+    progress.setItem('/Lotus/AX-52', 'mastered')
+    mockFetch({ '/api/mastery': catalog })
+    renderAt('/regions')
+    const all = await screen.findByRole('button', { name: /^Tudo/ })
+    expect(all).toHaveTextContent('1/4') // the number is still only what is mastered
+    expect([...all.querySelectorAll<HTMLElement>('.bar i')].map((i) => i.style.width)).toEqual(['25%', '25%'])
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+    fireEvent.pointerEnter(all)
+    const tip = screen.getByRole('tooltip')
+    expect(tip).toHaveTextContent('Tem: 2 de 4')
+    expect(tip).toHaveTextContent('Mestrado: 1 de 4')
+    expect(tip).toHaveTextContent('A barra azul é só o que você tem e ainda não mestrou.')
+    fireEvent.pointerLeave(all)
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
   it('agrupa por update, do mais novo para o mais antigo', async () => {
     mockFetch({ '/api/mastery': catalog })
     renderAt('/regions?by=update') // o endereço antigo leva para /updates
