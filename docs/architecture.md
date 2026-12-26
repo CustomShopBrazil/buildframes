@@ -121,6 +121,11 @@ Each project takes care of its own artifacts. A new service in `api/` must bring
   `/api/mods` and `/api/arsenal` routes are still there. Mods that players had already
   marked stay in their saved progress.
 - **Footer:** every page shows the fan project notice and the GitHub link (`src/App.tsx`).
+  - **Feedback:** `src/components/Feedback.tsx` opens a dialog to report a problem or
+    suggest something. It leads to GitHub's new issue page, already filled in: the player
+    confirms there, with their own account. The site sends nothing itself and needs no
+    token. GitHub takes no images through a link, so the images added in the dialog are
+    copied to the clipboard and the player pastes them there (`src/lib/images.ts`).
 - **Mastery:** designed for people coming back to the game.
   - **Marking:** each item has the "Owned" and "Mastered" buttons. The filters show what
     is left. Venari and Laika come with their warframes, so owning Khora or Brysko marks
