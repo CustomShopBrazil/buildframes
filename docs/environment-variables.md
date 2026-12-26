@@ -76,11 +76,13 @@ The back address the Vite development server forwards `/api/*` requests to.
 | `RUST_LOG` | No | `info` | No | `src/main.rs` |
 | `DATABASE_URL` | **Yes** | — | **Yes** | `src/config.rs` |
 | `DATA_WARFRAME_URL` | No | `http://localhost:8081` | No | `src/config.rs` |
-| `SMTP_HOST` | Yes\* | — | No | not used yet |
-| `SMTP_PORT` | Yes\* | — | No | not used yet |
-
-\* The code does not read them yet. They become required when the back starts sending
-email.
+| `PUBLIC_URL` | In production | `http://localhost:5173` | No | `src/config.rs` |
+| `SMTP_HOST` | In production | `localhost` | No | `src/config.rs` |
+| `SMTP_PORT` | No | `1025` | No | `src/config.rs` |
+| `SMTP_TLS` | In production | `none` | No | `src/config.rs` |
+| `SMTP_USER` | Depends on the provider | — | No | `src/config.rs` |
+| `SMTP_PASSWORD` | Depends on the provider | — | **Yes** | `src/config.rs` |
+| `MAIL_FROM` | In production | `Tennos Path <no-reply@localhost>` | No | `src/config.rs` |
 
 ### `API_PORT`
 
@@ -104,21 +106,37 @@ syntax.
 Postgres connection URL, as `postgres://USER:PASSWORD@HOST:PORT/DATABASE`.
 
 - The back uses the **`app`** schema, created on startup by the migrations in
-  `api/back/migrations/`. The schema has no tables today: it is reserved for user
-  accounts.
+  `api/back/migrations/`. It holds the Tennos Path accounts, their sessions and their
+  saved progress.
 - In development it points to the Postgres in `docker-compose.yml`.
 - In production, to the managed database or the database server. **It contains the
   password: treat it as a secret.** If the provider requires TLS, add `?sslmode=require`.
 
-### `SMTP_HOST` / `SMTP_PORT`
+### `PUBLIC_URL`
 
-SMTP server used to send email.
+The site's public address, without a trailing `/`. The sign-in email links to
+`PUBLIC_URL/login?token=...`, and an `https://` address turns on the session cookie's
+`Secure` flag. In development it is the Vite server (`http://localhost:5173`). In
+production the deploy writes `https://<DEPLOY_DOMAIN>` to the server's `.env`.
 
-- In development they point to **Mailpit** (`localhost:1025`), which captures the emails
-  without really delivering them. They show up at http://localhost:8025.
-- In production they point to the real email provider. When sending is implemented,
-  credentials (e.g. `SMTP_USERNAME`, and `SMTP_PASSWORD` as a secret) and the sender will
-  probably be needed too. Add them here and to `.env-example` at that point.
+### `SMTP_HOST` / `SMTP_PORT` / `SMTP_TLS` / `SMTP_USER` / `SMTP_PASSWORD`
+
+SMTP server that sends the sign-in link.
+
+- In development they point to **Mailpit** (`localhost:1025`, `SMTP_TLS=none`), which
+  captures the emails without really delivering them. They show up at
+  http://localhost:8025.
+- In production they point to the email provider (Resend, Brevo, Amazon SES...), with
+  `SMTP_TLS=starttls` (usually port 587) or `tls` (usually 465). **`SMTP_PASSWORD` is a
+  secret.**
+- `SMTP_TLS=none` with a user outside `localhost` is refused on startup, so the password
+  never travels unencrypted.
+- Without a working SMTP the site still runs: only asking for the link fails, with `502`.
+
+### `MAIL_FROM`
+
+Sender of the emails, as `Tennos Path <no-reply@your-domain>`. The domain must be one the
+email provider has verified (SPF/DKIM), or the messages land in spam.
 
 ### `DATA_WARFRAME_URL`
 

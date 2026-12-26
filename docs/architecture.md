@@ -41,11 +41,9 @@ CORS problems in development.
 straight from the database: each service owns its data.
 
 The **back** reads the catalog (warframes, weapons, mods and drops) from data_warframe
-over HTTP and serves it to the front. The Postgres `app` schema is reserved for user
-accounts. Today the player's progress lives only in the browser.
-
-> The back does not use Mailpit yet. The `SMTP_HOST` and `SMTP_PORT` variables are ready
-> for when it does.
+over HTTP and serves it to the front. It also holds the optional **accounts** in the
+Postgres `app` schema: signing in by an emailed magic link (Mailpit in development) and
+keeping the player's progress the same on every device.
 
 Production is described in [deploy.md](deploy.md).
 
@@ -153,7 +151,24 @@ Each project takes care of its own artifacts. A new service in `api/` must bring
 - **Progress without login:** `src/lib/progress.ts` keeps everything in the browser's
   `localStorage`, under the `tennospath:progress:v1` key. The old
   `buildsframe:progress:v1` key is migrated on the first read. Progress syncs between
-  tabs and can be exported and imported as a JSON backup. None of it goes to the server.
+  tabs and can be exported and imported as a JSON backup. Without an account, none of it
+  goes to the server.
+- **Optional account:** `src/lib/account.ts` follows the session and syncs progress with
+  the back. The account is never the Warframe one, and the sign-in dialog says so.
+  - **Sign in:** *Sign in* at the top asks for an email, and the link leads to `/login`
+    (`src/pages/Login.tsx`). That page only signs in on a click, because email scanners
+    open links on their own and would use up the token. It also removes the token from
+    the address.
+  - **Sync:** the server keeps the same JSON as `localStorage`, with a `revision`. With no
+    local change since the last sync (`tennospath:sync:v1`), the server's copy replaces
+    the local one, so unmarking on one device unmarks on the others. With local changes
+    (first sign-in on a browser, or marks made offline) both are joined by
+    `mergeProgress`: mastered beats owned, sets are joined, the highest intrinsic rank and
+    MR stay. Changes are saved one second later. If another device saved first, the back
+    answers `409` with its copy, and the site joins them and tries again.
+  - **Privacy:** `/privacy` lists what is stored and how to delete it. *Account → Delete
+    account* deletes the email, the stored progress and every session. What is in the
+    browser stays.
 - **Official wiki:** `src/lib/wiki.ts` builds the
   `https://wiki.warframe.com/w/<English_name>` link, and relics go to the page without
   "Relic" (`Lith_V20`). For that, the back returns the `name_en` of each item and mod.
@@ -179,15 +194,30 @@ Each project takes care of its own artifacts. A new service in `api/` must bring
 
 ### Back end: `api/back`
 
-- **Stack:** Rust (2024 edition), Axum, Tokio, tower-http (CORS and trace), tracing,
-  `reqwest` (data_warframe), `sqlx` (Postgres, `app` schema).
+- **Stack:** Rust (2024 edition), Axum, Tokio, tower-http (trace), tracing,
+  `reqwest` (data_warframe), `sqlx` (Postgres, `app` schema), `lettre` (SMTP).
+- **No CORS:** the site calls the API from the same origin (the Vite proxy in development,
+  nginx in production), so the session cookie only works for the site itself.
 - `src/catalog.rs`: fetches warframes, weapons and mods from data_warframe and keeps a
   copy in memory for 10 minutes, per language.
 - `src/collection.rs`: the mod collection, with one mod per English name and without the
   beginner, PvP or riven versions.
-- `src/routes.rs`: the routes, all under the `/api` prefix. The `app` schema is reserved
-  for user accounts. The old editor's `builds` table is dropped by the
-  `0002_remove_builds.sql` migration.
+- `src/routes.rs`: the routes, all under the `/api` prefix. The old editor's `builds`
+  table is dropped by the `0002_remove_builds.sql` migration.
+- `src/account.rs`: accounts, sessions and the saved progress (`0003_accounts.sql`).
+  - **Magic link:** a random 32-byte token, valid once for 15 minutes. The database only
+    keeps its SHA-256 hash, and the same goes for sessions.
+  - **Session:** an `HttpOnly`, `SameSite=Lax` cookie (`tp_session`, `Path=/api`), `Secure`
+    when `PUBLIC_URL` is `https`. It lasts 180 days and renews itself at most once a day
+    of use.
+  - **Limits:** 3 link requests per email every 15 minutes and 10 per IP every hour (IP
+    from nginx's `X-Real-IP`; with no header, as in development, there is no IP limit).
+    Progress is at most 1 MiB.
+  - **Same answer:** asking for a link answers the same whether the account exists or
+    not. The account is created on the first sign-in.
+- `src/mail.rs`: sends the link over SMTP (`lettre`). Tests use `MemoryMailer`.
+  The email's HTML is `templates/login.html`, with the site's look in tables and inline
+  styles (email clients ignore modern CSS); the texts in both languages are in `account.rs`.
 
 | Method | Route | Description |
 |---|---|---|
@@ -198,6 +228,13 @@ Each project takes care of its own artifacts. A new service in `api/` must bring
 | GET | `/api/drops?for=<unique_name>` | Where the item (with its parts) or the mod drops, from the official table |
 | GET | `/api/drops?name=<name>` | Where something drops, by its English name, such as a relic |
 | GET | `/api/mastery` | The items that give mastery, with parts, update and regions, and the star chart missions (`nodes`) |
+| POST | `/api/auth/login` | `{email, lang}`: emails the sign-in link (`204`; `429` too many requests; `502` SMTP down) |
+| POST | `/api/auth/verify` | `{token}`: exchanges the link's token for the session cookie, returns `{email}` |
+| GET | `/api/auth/me` | `{email}` of the session, or `401` |
+| POST | `/api/auth/logout` | Ends this session |
+| DELETE | `/api/account` | Deletes the account, its progress and every session |
+| GET | `/api/progress` | `{data, revision}`; nothing saved yet = `{data: null, revision: 0}` |
+| PUT | `/api/progress` | `{data, revision}`: saves if `revision` is still the latest, otherwise `409` with the server's copy |
 
 All catalog routes accept `locale` (default `pt`). If data_warframe is down, they answer
 `502`. Drop and mastery queries also stay in memory for 10 minutes.
@@ -322,6 +359,4 @@ Details of `scripts/dev.sh`:
 
 ## Next steps
 
-- User accounts: today mastery progress lives only in the browser. With a login, it could
-  go to the server by importing the exported JSON.
-- Sending email from the back, tested with Mailpit.
+- Accounts: sign in with Discord as a second option to the email link.

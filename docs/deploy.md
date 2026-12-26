@@ -43,9 +43,31 @@ access to them.
 | `DEPLOY_KNOWN_HOSTS` | server public key, as `servidor ssh-ed25519 AAAA...` (`servidor` is the host alias the workflow uses) |
 | `DEPLOY_PORT` | port of the web container on the server's `127.0.0.1` |
 | `DEPLOY_DOMAIN` | public domain, without `https://` |
+| `SMTP_PASSWORD` | password of the SMTP account that sends the sign-in link (see [Email](#email-accounts)) |
 
 The database password and `DATA_WF_ADMIN_TOKEN` are generated on the first deploy and
 live only in the server's `.env`. Losing that `.env` means losing access to the database.
+The deploy also writes `PUBLIC_URL=https://<DEPLOY_DOMAIN>` there.
+
+### Email (accounts)
+
+The sign-in link goes out over SMTP. Its settings live in the `producao` environment, and
+on every deploy the workflow writes them to the server's `.env.smtp` (mode 600), sent
+over stdin so the password never shows up on a command line. The back reads that file
+(`env_file`).
+
+| Kind | Name | Value |
+|---|---|---|
+| Variable | `SMTP_HOST` | `painelsmtp.customshop.com.br` |
+| Variable | `SMTP_PORT` | `587` |
+| Variable | `SMTP_TLS` | `starttls` (or port `465` with `tls`) |
+| Variable | `SMTP_USER` | `tbc76arvsm@tennopath.customshop.com.br` |
+| Variable | `MAIL_FROM` | `Tennos Path <noreply@tennopath.customshop.com.br>` |
+| Secret | `SMTP_PASSWORD` | the SMTP account's password |
+
+See [environment-variables.md](environment-variables.md). Changing them takes effect
+on the next deploy. Until they are set, the site works but asking for the link answers
+`502`.
 
 ## Setting up a server (once)
 
